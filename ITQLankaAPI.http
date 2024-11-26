@@ -1,0 +1,6 @@
+@ITQLankaAPI_HostAddress = http://localhost:5110
+
+GET {{ITQLankaAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

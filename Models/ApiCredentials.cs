@@ -1,0 +1,18 @@
+﻿namespace ITQLankaAPI.Models
+{
+    public class ApiCredentials
+    {
+        public int Id { get; set; }  // Primary key
+        public string PCC { get; set; }
+        public string ClientId { get; set; }
+        public byte[] ClientSecret { get; set; } // Encrypted, so decrypt when using
+        public string Username { get; set; }
+        public byte[] Password { get; set; } // Encrypted, so decrypt when using
+    }
+
+    public class AuthorizeRequest
+    {
+        public string PCC { get; set; }
+    }
+
+}

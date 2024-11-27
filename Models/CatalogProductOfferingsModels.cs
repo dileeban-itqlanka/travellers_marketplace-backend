@@ -1,18 +1,26 @@
-﻿using System.Text.Json.Serialization;
+﻿using Newtonsoft.Json;
 
 namespace ITQLankaAPI.Models
 {
+
+    public class CatalogProduct
+    {
+        [JsonProperty("CatalogProductOfferingsQueryRequest")]
+        public CatalogProductOfferingsQueryRequest CatalogProductOfferingsQueryRequest { get; set; }
+    }
     public class CatalogProductOfferingsQueryRequest
     {
+        [JsonProperty("CatalogProductOfferingsRequest")]
         public CatalogProductOfferingsRequest CatalogProductOfferingsRequest { get; set; }
     }
 
     public class CatalogProductOfferingsRequest
     {
-        [JsonPropertyName("@type")]
+        [JsonProperty("@type")]
         public string Type { get; set; } = "CatalogProductOfferingsRequestAir";
-
+        [JsonProperty("maxNumberOfUpsellsToReturn")]
         public int MaxNumberOfUpsellsToReturn { get; set; }
+        [JsonProperty("contentSourceList")]
         public List<string> ContentSourceList { get; set; }
         public List<PassengerCriteria> PassengerCriteria { get; set; }
         public List<SearchCriteriaFlight> SearchCriteriaFlight { get; set; }
@@ -21,18 +29,19 @@ namespace ITQLankaAPI.Models
 
     public class PassengerCriteria
     {
-        [JsonPropertyName("@type")]
+        [JsonProperty("@type")]
         public string Type { get; set; } = "PassengerCriteria";
-
+        [JsonProperty("number")]
         public int Number { get; set; }
+        [JsonProperty("passengerTypeCode")]
         public string PassengerTypeCode { get; set; }
     }
 
     public class SearchCriteriaFlight
     {
-        [JsonPropertyName("@type")]
+        [JsonProperty("@type")]
         public string Type { get; set; } = "SearchCriteriaFlight";
-
+        [JsonProperty("departureDate")]
         public string DepartureDate { get; set; }
         public Location From { get; set; }
         public Location To { get; set; }
@@ -40,12 +49,13 @@ namespace ITQLankaAPI.Models
 
     public class Location
     {
+        [JsonProperty("value")]
         public string Value { get; set; }
     }
 
     public class SearchModifiersAir
     {
-        [JsonPropertyName("@type")]
+        [JsonProperty("@type")]
         public string Type { get; set; } = "SearchModifiersAir";
 
         public List<CarrierPreference> CarrierPreference { get; set; }
@@ -53,10 +63,12 @@ namespace ITQLankaAPI.Models
 
     public class CarrierPreference
     {
-        [JsonPropertyName("@type")]
+        [JsonProperty("@type")]
         public string Type { get; set; } = "CarrierPreference";
-
+        
+        [JsonProperty("preferenceType")]
         public string PreferenceType { get; set; }
+        [JsonProperty("carriers")]
         public List<string> Carriers { get; set; }
     }
 }

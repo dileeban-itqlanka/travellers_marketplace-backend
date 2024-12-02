@@ -4,7 +4,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace ITQLankaAPI.Models
 {
-    public class OneWayFlightRequest
+    public class FlightRequest
     {
         [JsonProperty("onewaydeparture")]
         public string OnewayDeparture { get; set; }
@@ -31,6 +31,39 @@ namespace ITQLankaAPI.Models
         public string DepartureDate { get; set; }
     }
 
+    public class ReturnFlightRequest
+    {
+        [JsonProperty("returndeparture")]
+        public string ReturnDeparture { get; set; }
+
+        [JsonProperty("returndestination")]
+        public string ReturnDestination { get; set; }
+
+        [JsonProperty("returndepartureDate")]
+        public string ReturnDepartureDate { get; set; } // ISO 8601 format, e.g., "2024-11-22T18:30:00.000Z"
+
+        [JsonProperty("returnreturnDate")]
+        public string ReturnReturnDate { get; set; } // ISO 8601 format, e.g., "2024-11-22T18:30:00.000Z"
+
+        [JsonProperty("returnflexibility")]
+        public int ReturnFlexibility { get; set; }
+
+        [JsonProperty("returndirectFlights")]
+        public bool ReturnDirectFlights { get; set; }
+
+        [JsonProperty("passengers")]
+        public PassengerInfo Passengers { get; set; }
+
+        [JsonProperty("selectedClass")]
+        public string SelectedClass { get; set; }
+
+        [JsonProperty("departureDate")]
+        public string DepartureDate { get; set; }
+
+        [JsonProperty("returnDate")]
+        public string ReturnDate { get; set; }
+
+    }
 
     public class PassengerInfo
     {

@@ -68,7 +68,7 @@ namespace ITQLankaAPI.Services
         }
 
 
-        public async Task<string> SendCatalogSearchRequestAsync(OneWayFlightRequest request)
+        public async Task<string> SendCatalogSearchRequestAsync(FlightRequest request)
         {
             // Ensure decompression for response
             var handler = new HttpClientHandler

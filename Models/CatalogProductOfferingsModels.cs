@@ -59,6 +59,7 @@ namespace ITQLankaAPI.Models
         public string Type { get; set; } = "SearchModifiersAir";
 
         public List<CarrierPreference> CarrierPreference { get; set; }
+        public List<CabinPreference> cabinPreferences { get; set; }
     }
 
     public class CarrierPreference
@@ -70,5 +71,16 @@ namespace ITQLankaAPI.Models
         public string PreferenceType { get; set; }
         [JsonProperty("carriers")]
         public List<string> Carriers { get; set; }
+    }
+
+    public class CabinPreference
+    {
+        [JsonProperty("@type")]
+        public string Type { get; set; } = "CabinPreference";
+
+        [JsonProperty("preferenceType")]
+        public string PreferenceType { get; set; }
+        [JsonProperty("cabins")]
+        public List<string> Cabins { get; set; }
     }
 }

@@ -60,6 +60,16 @@ namespace ITQLankaAPI.Models
 
         public List<CarrierPreference> CarrierPreference { get; set; }
         public List<CabinPreference> cabinPreferences { get; set; }
+        public List<ConnectionPreferences> connectionPreferences { get; set; }
+    }
+
+    public class ConnectionPreferences
+    {
+        [JsonProperty("@type")]
+        public string Type { get; set; } = "ConnectionPreferencesAir";
+
+        [JsonProperty("FlightType")]
+        public FlightType FlightType { get; set; }
     }
 
     public class CarrierPreference
@@ -82,5 +92,17 @@ namespace ITQLankaAPI.Models
         public string PreferenceType { get; set; }
         [JsonProperty("cabins")]
         public List<string> Cabins { get; set; }
+    }
+
+    public class FlightType
+    {
+        [JsonProperty("@type")]
+        public string Type { get; set; } = "FlightType";
+
+        [JsonProperty("connectionType")]
+        public string ConnectionType { get; set; } = "NonStopDirect";
+
+        [JsonProperty("excludeInterlineConnectionsInd")]
+        public bool ExcludeInterlineConnectionsInd { get; set; } = true;
     }
 }

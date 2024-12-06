@@ -75,19 +75,25 @@ namespace ITQLankaAPI.Models
 
         [JsonProperty("infant")]
         public int Infant { get; set; }
+
+        [JsonProperty("student")]
+        public int Student { get; set; }
     }
 
 
     public class PassengerDetails
     {
-        [Range(1, int.MaxValue, ErrorMessage = "At least one adult passenger is required.")]
-        public int Adult { get; set; } = 1;
+        [Range(0, int.MaxValue, ErrorMessage = "At least one adult passenger is required.")]
+        public int Adult { get; set; } = 0;
 
         [Range(0, int.MaxValue)]
         public int Child { get; set; } = 0;
 
         [Range(0, int.MaxValue)]
         public int Infant { get; set; } = 0;
+
+        [Range(0, int.MaxValue)]
+        public int Student { get; set; } = 0;
     }
 
 

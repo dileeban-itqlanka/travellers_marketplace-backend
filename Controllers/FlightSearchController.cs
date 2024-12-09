@@ -8,6 +8,7 @@ using System.Net.Http.Headers;
 using System.Globalization;
 using Microsoft.Extensions.Caching.Distributed;
 using Newtonsoft.Json.Linq;
+using Microsoft.Extensions.Caching.Memory;
 
 
 namespace ITQLankaAPI.Controllers
@@ -20,13 +21,16 @@ namespace ITQLankaAPI.Controllers
         private readonly CatalogService _catalogService;
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IDistributedCache _distributedCache;
+        private readonly IMemoryCache _cache;
 
 
-        public FlightSearchController(CatalogService catalogService, IHttpClientFactory httpClientFactory, IDistributedCache distributedCache)
+
+        public FlightSearchController(CatalogService catalogService, IHttpClientFactory httpClientFactory, IDistributedCache distributedCache, IMemoryCache cache)
         {
             _catalogService = catalogService;
             _httpClientFactory = httpClientFactory;
             _distributedCache = distributedCache;
+            _cache = cache;
         }
 
         [HttpPost("one-way")]
@@ -37,8 +41,13 @@ namespace ITQLankaAPI.Controllers
                 return BadRequest(ModelState);
             }
 
-            // Generate a unique cache key based on the request
-            //var cacheKey = GenerateCacheKey(request);
+            string cacheKey = $"FlightRequest_{request.OnewayDeparture}_{request.OnewayDestination}_{request.OnewayDepartureDate}_{request.OnewayFlexibility}_{request.OnewayDirectFlights}_{request.Passengers}_{request.SelectedClass}_{request.DepartureDate}";
+
+            // Check if the response is already cached
+            if (_cache.TryGetValue(cacheKey, out string cachedResponse))
+            {
+                return Ok(cachedResponse); // Return the cached response
+            }
 
             try
             {
@@ -46,37 +55,36 @@ namespace ITQLankaAPI.Controllers
                 var searchModifiersAir = new SearchModifiersAir
                 {
                     Type = "SearchModifiersAir",
-                    cabinPreferences = new List<CabinPreference>
-    {
-        new CabinPreference
-        {
-            Type = "CabinPreference",
-            PreferenceType = "Permitted",
-            Cabins = new List<string> { request.SelectedClass }
-        }
-    }
+                    CabinPreferences = new List<CabinPreference>
+                    {
+                        new CabinPreference
+                        {
+                            Type = "CabinPreference",
+                            PreferenceType = "Permitted",
+                            Cabins = new List<string> { request.SelectedClass }
+                        }
+                    }
                 };
-
                 // Conditionally assign `connectionPreferences`
                 if (request.OnewayDirectFlights)
                 {
-                    searchModifiersAir.connectionPreferences = new List<ConnectionPreferences>
-    {
-        new ConnectionPreferences
-        {
-            Type = "ConnectionPreferencesAir",
-            FlightType = new FlightType
-            {
-                Type = "FlightType",
-                ConnectionType = "NonStopDirect",
-                ExcludeInterlineConnectionsInd = true
-            }
-        }
-    };
+                    searchModifiersAir.ConnectionPreferences = new List<ConnectionPreferences>
+                    {
+                        new ConnectionPreferences
+                        {
+                            Type = "ConnectionPreferencesAir",
+                            FlightType = new FlightType
+                            {
+                                Type = "FlightType",
+                                ConnectionType = "NonStopDirect",
+                                ExcludeInterlineConnectionsInd = true
+                            }
+                        }
+                    };
                 }
                 else
                 {
-                    searchModifiersAir.connectionPreferences = null; // Or handle differently if needed
+                    searchModifiersAir.ConnectionPreferences = null; // Or handle differently if needed
                 }
 
                 // Use the `searchModifiersAir` object in the main request:
@@ -90,22 +98,22 @@ namespace ITQLankaAPI.Controllers
                             MaxNumberOfUpsellsToReturn = 4,
                             ContentSourceList = new List<string> { "GDS" },
                             PassengerCriteria = new List<PassengerCriteria>
-            {
-                new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Adult, PassengerTypeCode = "ADT" },
-                new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Child, PassengerTypeCode = "CHD" },
-                new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Infant, PassengerTypeCode = "INF" },
-                new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Student, PassengerTypeCode = "STU" }
-            },
+                            {
+                                new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Adult, PassengerTypeCode = "ADT" },
+                                new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Child, PassengerTypeCode = "CHD" },
+                                new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Infant, PassengerTypeCode = "INF" },
+                                new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Student, PassengerTypeCode = "STU" }
+                            },
                             SearchCriteriaFlight = new List<SearchCriteriaFlight>
-            {
-                new SearchCriteriaFlight
-                {
-                    Type = "SearchCriteriaFlight",
-                    DepartureDate = request.DepartureDate,
-                    From = new Location { Value = request.OnewayDeparture },
-                    To = new Location { Value = request.OnewayDestination }
-                }
-            },
+                            {
+                                new SearchCriteriaFlight
+                                {
+                                    Type = "SearchCriteriaFlight",
+                                    DepartureDate = request.DepartureDate,
+                                    From = new Location { Value = request.OnewayDeparture },
+                                    To = new Location { Value = request.OnewayDestination }
+                                }
+                            },
                             SearchModifiersAir = searchModifiersAir
                         }
                     }
@@ -122,7 +130,7 @@ namespace ITQLankaAPI.Controllers
                     Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                 };
 
-                httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "eyJhbGciOiJkaXIiLCJlbmMiOiJBMTI4Q0JDLUhTMjU2IiwianRpIjoia3Q2Ymk1djM3Nzd0In0..e1CtD-geJw9697E7LDfwVw.KlhM_RykWOcDZ01Lbqm1cvrnAF_pfdrEwcg-PamLkvkFJ33ViCNzs_RO7gbpFyzs8-opmpQYYhPryZ_mqNL9Kzf4tnnOk20yVZ9S14hOwiaMwVSCoTmFteZu_BPAp2NiBqJMx7kvx4DQBcfVZTNCJ0K27TmDmWMQQ-ozgWMssxSinaKrg-SiP-ZFcbvZGxlYb72H7EUDzYhbkS6AsTUs2eaHxsPB0-ealWFXyhcf48-c45Z-i4zrq8GtVJHwb1XUPEqB7i54ZmyX0oVvstRajtcyvBofsFzcl5f-zIatp3FwscYVc1eDlMx6r8pUiCW-cmuSfSCKlRUN5Ipl2m9fgPcVO3dt5QK_mTSqrImRXyqANt9Y02rNhasK56Luqkc_Q7wemrGBLJY4nQuI6D7st10h7KJSz7MACmsqbbTZecxkqlizMSTSYqzYnAAjWfeJ8GrfuGN9HAH79_AvQCMr0yOJ25Rf0T68vBbwas2KOf4vgNRNtdOs6ldnvtVUakJ59hkW-gSASLBbvFyGQ3KaHCow7DHmXqJRVeL-RJVVY6J2q7a4l7wcXlumes5MrPqoeajyHZIUOW-S1IKZ7ER_EOG1YDnTRPLFPhn3VYCMpAEggpR0xWvNGefuRg4i6E6C-X8qpoXAC8N2hTYR0GOWrlwlQVuJlD9guCbseAt-O14eI_2kfAAvcdt1h_xCN76wfHgUUj_zQXtYPfoCOGgYM-xW9qh-1oS-pD9nDtSbjKGD-ewJ6RMSxsiqzyK0NKFO8QP7V60CyFvYsC44VLEUmcEyx1JLmyjiLzca1n71xfmTnNkhawvgh0H9NM4lLiy3gh-xrS_b1z1x2oPjXYyvgHRHrFxJbJok6MFQqgzKZcqbcFy5eGAAJZaNHa2-hSPmVLhO1Y0GqZQ8W5GshoBPrOnXp2_-f31wGTAmzD7agDaixz-6uHVjTDJzcRhBkmrPOykw5N3Ya1hMrn1IVzdbHujQGYk0p79zDAdgRw6782FE2ZH7u6B8faKdz7bF3RlQ6nrBkaYexKnqK1pX3mA9jD64YiYKEe80IzNFVV1R464m2asok_j5BsOm3cGe1DUvYI49RHd0CPEt1J5lp_dg3Yzx_Nv_03n9iqpGg5wDq4NbAIH4-Md-bqpCzfqdvUX8Z3fn3_T_RdhEISEykpSWa-AVNc0TYX_IexVXfs-jXv9Pf-dqxCrm54ygXrcq1fDmZJP7yDz-Wtr6qrv9OspuEi-IYJqEpHPZuh1FnprFy7d4i4UNaoXOdoV6JRfi1GsLgEK_UfS6eLaReBMsV5V2LGaNVGWEUWBu67OaADmTfrcbYmpJrYJJFeaV_jQ-KZie3KlHk-YHYJf6iZI7dlRXe9nbC1xXbSJo9vmFZrC9vKVKfZ1OSVajoxNmkRP_AsciEQO3LISyoAUyw0HoHC_lsMU1O687fBeGIO2H6geeXeLSedTvZbpImx0OOqlfbiBCCTlD6bEKcOVR-jRBRg-SAGtQJ3UiKkRWSx5mT2e_N5dGWlru_UgC8gGCDhTfkfRwkjrPRsWyBa2t_E_leXkZyWFz7JEVGXYvQj9bEvAbXNrO2S-dTHAeAriId18xRc83-yz7awuEO9SRwwYmjYL3ZsbYWXAlZP1nnTG4cOc0Q7b9QIkqA1_R8-1gToj_90WgYt8zfcuvGcTV2n5sT5vB5RFwPisREs0_v19EgiJFE2t6sI05hlI8A3EK5S8aO1oXtzByKyUHTfFOCC6XTSrGyHh4PC_aocaCLWDc0yQ0erblxZC2fukQsIlMf-1nRPAmSIt73ff5qtn6BcvHxZT1g0Cu7LGWjyc5bjcCf2nwtAaznV0hRJjKdKiWriHZGCns9BiuuFsFzGdnZfjmljEUAgiIoykpo9IIDEqgfiQ8z9Cm-PcRo_VLr-aLnzSQ-BbZSGnX42w5CS9hM0uV7hUQY1TcYAd8lAs23_-wdecdOcZ-D8QsJ7d75Jer0pUPzoMQmuYB5RXQBh2J3KnRQAUNOecXQdYGaCJQiB2XsgDJfaqPqbjmRKAH0LmYxIacOunoqTDGqroBC7aXHIKMlGW_RwdhBN2ERxKVXxoa8YoVHjkYExms5G0JuQicG0KrH8hBULyZdO-YS2WDyCPniXuVdr46vsTKcJ__jKlHnF7u1w4qCSQgBH9AUMTVKfUt-YoOg2cXLIqerZf6IPV8qamKqKcqdUSRnSH2MFILdFeMUwa4K_6PSy2FRK-iIMAZprq-8IPftrXEVn7aF-L_aLlMJDt1v0CHLIFglpn4St9uwMIXZ75nVklLC5UikObJkeCkwdiF5OQVjiPbjju7F3UqifWS592T2m8EEMiBgfiJyM6fCuZhnFBCGGDOAYDVTk9zyRYeq5Tn7jIn6DgepLOEDoo12R0dDoTsMQ0Kka_0sAYcU53jnykrZFO6UhAJDndSvNL1PI39TPFcVq8nfDsIC5j0ikSIuYXQXAju96r2JpRF1XHesRhP8UaoxF58Sz7XTCyOaOpTXB_E496C6OhjP4r8CgnmIWYnKmupM-KO8iieRum0DMCaiRQKKHq05HGVwCMPH9jyg9Wf9gH5pwsSRVh5iNcVx5fA02RXpoYLLhP1thDBzt8nYPF_L-vAvr6RhjoRFmfIO2yNBomKY48bhEc5KfScl5ckLsTjv5ZigZM.HIkOHb2AQk1djnbzs7Fe4Q");
+                httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "eyJhbGciOiJkaXIiLCJlbmMiOiJBMTI4Q0JDLUhTMjU2IiwianRpIjoiYzdiY29ub2xtYWNvIn0..fi2b-1vL2sXcgWS8MZwqpQ.HZCWPplDUCE8lcvC1qxtI8UKTjtUhmyEAz1l57U7Ifw5zu3Psb5HzzSTu1weNz6-vweXXLr-Wf7R0kqhfIt6RJv9fUu1NcW4pmA8p3tHeOk-GvieYOZzV9ztrN-BtrH24YYvvQSRNr7GofWlsZNZMhtufzFULq0CrT3LSz-PfnW3sLgEVFQVN20YU9mJdYVWoUSogHpejDDv14taE4CKVNuNuK0X3PlQIxMs0IDYsSXjIwcVWwTbcdM2B5l9p7q9GO3ZsI28_3VMtYabt2KrcPx87Kfisk12N9f2UC3M-6GOaW1nC5wCvJGMTfbxXnzvN7vDqper1VcUwXzRB3OJY-16mF7VjHeoTxQ1IkzwY3fFEvbHhykXN0Gf9TkBxAUGbq1PxSSq4Z1BdD4hEPIw0ULkvlgBuQyyHlsQaGpGWLi7Oc_DkmPhmr69hB50Ooumak_xQQfYkbIJS8mXr_-keAO3OIGFwqNC_q92KEjelonDXwqB48LXC3eIpc4EbXXtnEKDMqx2TAdQ7IzG6BS9aS6PopnVs4G4ou9XMLShy5hQn8rLrjvj2ZUkhXnfGlOcdmHYvUxzFjdgM2G_bJ1Q2AtXPH5s6uVHkrnoZx2yUxOu9V7muTIkOR6IpAjOhSGeWHR-wyOcuRgXtb-Qq9G8cYy_U09-_4XH10tKy9j6nBmTwDLoROAqwkugqsgLJNyfYNF5GlsT3LUxB6b--eGgi_UFzHY097-uPNRVx3pFhWQNDM-3BVjo-v5AVBunKJHJ1ZRcWRgVEDsAEa3jA5y3Z1Y0jx1sW4d-EXs-lKSVCImG2GrnYyCFZ1GWQAF4HWpujA_ACNGO7vNWHT0ETP2dRv4eTn-Yc_YrHJWlFq0Cz7jXPW0dLNxsKtUsCLbS90hBYZZxJKGdkfhdh2VUWm5sXuI0ZhwYclt1gDoecQ6gHslVoYwFSLOmat7CU_dRoxL-IXSi56VlByqnEW-BlZztd7bKUs_JX50GiaQWCb4TMsHEQLWxdJDLNUVU2j_iEMr9W7fulK6RXYReSqmfSIZ9oHnxOsWETnCMXqAVumde_Fgmv-6ufmzOgZun2t7TQqZ8n7sSi8wVxkEMhQ-qWEpSdm2Q7sHzTcvI6OGKG6vVYMAwHIUfXXQUM1g0IvinExtp8MSaXZNlSJgrub0y19X5mp98ZtJiOFppzyVGHFPIRCAq552KroWfoHVzDly-3igcnTFgCt5asSz-zjSIQN2Au03xbKhQpEZ6SyZquANo_TxwkJZhPo-kroAHhXFGkcJ74F2n4XJDDhULIZshmOydKVkhuL5H8mY0WBp95_rCZwFYIx7E0sOK63eALMWsfCPCd9uAc24P5SRIDllMhwxyhLHxl4Y0-P93o7BAkBt4hFnClVhW-pCYkVVK2qHhpAz_lTv0t7XYX51GUIRd7pA6JPQKJm1WQZKt-_zXCyvCyv-XPWlfuVY2o7J5fM9xKxXVgnjFkygGL6n7c2_yc_jyZ6qmh2sFN3Cifq4EpZawTzwCrqrV_Z3Ti5tTI_cyazr5VWnJg8Huii4sn2IZFiMhNiMa0m0j5F-gDqtNQL-hUeM2lKJ2ELREx6-dpL34lTuxvNY42W6Tc4oYbW6i6O_vjRbdg4C-tJsRpLsUYBHtOwN_vJJliY7u1bBSlBTJgxK_1n9llxR7H2VvEMOjRsjvPE6vYEwdIy0rtGeHDlUCCLisSZ3oa4OHQ-pXPlFtoTaKOpEiLEjwv_WHbiTbrudGs3o-9Rp3tfyjtmAmEo7ojdZrv94pQIDgmqn36QyESuXVHMrNjsN7eq-WSnzgVyU9OvxfA36oP7XMVHBW5AMMHiNaTHEc7lemC1MWDDgQjGtBThNE9Tne7RmrOEv4F5Jg7hKMmk_EKJEs0AUkYmVHg0Vedsfhz89woprVyI3aGDzJQAGKVXZye4sBKQTlQ0rkzho2bC5ER2STu7xXYG4jZzqhRg3yIqaN9BAtMNUU5-S3IwEeIPXNEbdhAX_ACjUKMqDxgyv6HUD1lJQfZSOnp2-iq1XhmZB2Jbf5fLB0wl79XCga915ZbMj3AREHfG18okDjBuObzVmTSpVw3MHNppWfGfMs1x3m2EthAXMcndtoIXzqV-bwoh-jewUHYRT4JhzVE9f4Nt8EbEtvTUMajheIoW_XUlEsckjhi58cPl8itlb7oxkFAzSY0LvmRZdG5AeYqccEausV_2YWFJFwBIqKnNE6uPKtOZQnfj8OZgyc1LxGT_7tuWx5ipbOY0D4sWBcviRXc-TZEZWQ4XGuf210cURgTOsqtF04RnI_zZj-LhOsc84pEBFkpwtF4ldTmOtTpg_esOQIcyXPXYv7OlW5dDLswqoTJEY0XGvP4pKLy6nYToFyRLJa6PlNi8XA1QfSVXVmGsS86Lntao_cb3UNyOW638N_Qale-u6564T4WYzq12Qfc2M4TB4l8uSpT-rnkI_prpnMoDDHVcCmDanRCtV0S3VCrTAlsBtXfBRmhRQ8HvBWw24rc3sGf1Dre5rrNdomY8swvLmrkSh4zLWEuzbCAmu9jELjAFrdLs0q0CJQ-aTuHOxWnT5gfMjHla6-D5cPX1X6Zdf_AB-ArzBAS-M-_YbhWp6oyv_Khzt4iSyhhZAznQd8e1eJRssqKxW00IviHpHFrRsx8_OzxWI.Dca-_exZvU94ZEPIs556Sg");
                 httpRequestMessage.Headers.Add("Accept", "application/json");
                 httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
                 httpRequestMessage.Headers.Add("taxBreakDown", "true");
@@ -132,23 +140,10 @@ namespace ITQLankaAPI.Controllers
 
                 if (response.IsSuccessStatusCode)
                 {
-                    // Cache the API response
-                    // Cache the API response
-                    //await _distributedCache.SetStringAsync(cacheKey, responseBody, new DistributedCacheEntryOptions
-                    //{
-                    //    AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) // Set cache duration
-                    //});
-                    var apiResponse = JObject.Parse(responseBody); // Parse raw JSON
-                    //var simplifiedResponse = MapToCatalogProductOfferingsResponse(apiResponse); // Call your mapping function
-
-                    // Optionally cache the response
-                    // await _distributedCache.SetStringAsync(cacheKey, responseBody, new DistributedCacheEntryOptions
-                    // {
-                    //     AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
-                    // });
-
-                    // Deserialize the response and return it
-                    //var simplifiedResponse = JsonConvert.DeserializeObject<SimplifiedResponse>(responseBody);
+                    var cacheOptions = new MemoryCacheEntryOptions()
+                    .SetSlidingExpiration(TimeSpan.FromMinutes(10)) // Reset expiration time on access
+                    .SetAbsoluteExpiration(TimeSpan.FromHours(1));  // Absolute expiration after 1 hour
+                    _cache.Set(cacheKey, responseBody, cacheOptions); // Cache the response
                     return Ok(responseBody);
                 }
                 else
@@ -161,11 +156,6 @@ namespace ITQLankaAPI.Controllers
             {
                 return StatusCode(500, $"An error occurred: {ex.Message}");
             }
-        }
-
-        private string GenerateCacheKey(FlightRequest request)
-        {
-            return $"{request.OnewayDeparture}-{request.OnewayDestination}-{request.DepartureDate:yyyy-MM-dd}-{request.SelectedClass}-{request.Passengers.Adult}-{request.Passengers.Child}-{request.Passengers.Infant}";
         }
 
         [HttpPost("return")]
@@ -243,7 +233,7 @@ namespace ITQLankaAPI.Controllers
                                     //    Carriers = new List<string> { "DL", "LH" } // Replace with other carrier codes
                                     //}
                                 },
-                                cabinPreferences = new List<CabinPreference>
+                                CabinPreferences = new List<CabinPreference>
                                 {
                                     new CabinPreference
                                     {

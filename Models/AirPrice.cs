@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 namespace ITQLankaAPI.Models
 {
     public class AirPrice
@@ -8,90 +9,60 @@ namespace ITQLankaAPI.Models
 
         public class EnclosureClass
         {
-            public OfferQueryBuildFromProducts OfferQueryBuildFromProducts { get; set; }
+            public OfferQueryBuildFromCatalogProductOfferings OfferQueryBuildFromCatalogProductOfferings { get; set; }
         }
-        public class OfferQueryBuildFromProducts
+        public class OfferQueryBuildFromCatalogProductOfferings
         {
-            [JsonProperty("BuildFromProductsRequest")]
-            public BuildFromProductsRequestAir BuildFromProductsRequest { get; set; }
+            [JsonProperty("BuildFromCatalogProductOfferingsRequest")]
+            public BuildFromCatalogProductOfferingsRequest BuildFromCatalogProductOfferingsRequest { get; set; }
         }
 
-        public class BuildFromProductsRequestAir
-        {
-            [JsonProperty("@type")]
-            public string Type { get; set; } = "BuildFromProductsRequestAir";
-
-            [JsonProperty("PassengerCriteria")]
-            public List<PassengerCriteria> PassengerCriteria { get; set; }
-
-            [JsonProperty("ProductCriteriaAir")]
-            public List<ProductCriteriaAir> ProductCriteriaAir { get; set; }
-        }
-
-        public class PassengerCriteria
+        public class BuildFromCatalogProductOfferingsRequest
         {
             [JsonProperty("@type")]
-            public string Type { get; set; } = "PassengerCriteria";
+            public string Type { get; set; } = "BuildFromCatalogProductOfferingsRequestAir";
 
-            [JsonProperty("number")]
-            public int Number { get; set; }
+            [JsonProperty("CatalogProductOfferingsIdentifier")]
+            public CatalogProductOfferingsIdentifier CatalogProductOfferingsIdentifier { get; set; }
 
-            [JsonProperty("passengerTypeCode")]
-            public string PassengerTypeCode { get; set; }
+            [JsonProperty("CatalogProductOfferingSelection")]
+            public List<CatalogProductOfferingSelection> CatalogProductOfferingSelection { get; set; }
+
+            [JsonProperty("validateInventoryInd")]
+            public bool ValidateInventoryInd { get; set; }
         }
 
-        public class ProductCriteriaAir
+        public class CatalogProductOfferingsIdentifier
         {
-            [JsonProperty("SpecificFlightCriteria")]
-            public List<SpecificFlightCriteria> SpecificFlightCriteria { get; set; }
-
-            [JsonProperty("sequence")]
-            public int Sequence { get; set; }
+            [JsonProperty("Identifier")]
+            public Identifier Identifier { get; set; }
         }
 
-        public class SpecificFlightCriteria
+        public class CatalogProductOfferingSelection
         {
-            [JsonProperty("flightNumber")]
-            public string FlightNumber { get; set; }
+            [JsonProperty("CatalogProductOfferingIdentifier")]
+            public CatalogProductOfferingIdentifier CatalogProductOfferingIdentifier { get; set; }
 
-            [JsonProperty("carrier")]
-            public string Carrier { get; set; }
+            [JsonProperty("ProductIdentifier")]
+            public List<ProductIdentifier> ProductIdentifiers { get; set; }
+        }
 
-            [JsonProperty("departureDate")]
-            public string DepartureDate { get; set; }
+        public class CatalogProductOfferingIdentifier
+        {
+            [JsonProperty("Identifier")]
+            public Identifier Identifier { get; set; }
+        }
 
-            [JsonProperty("departureTime")]
-            public string DepartureTime { get; set; }
+        public class ProductIdentifier
+        {
+            [JsonProperty("Identifier")]
+            public Identifier Identifier { get; set; }
+        }
 
-            [JsonProperty("arrivalDate")]
-            public string ArrivalDate { get; set; }
-
-            [JsonProperty("arrivalTime")]
-            public string ArrivalTime { get; set; }
-
-            [JsonProperty("from")]
-            public string From { get; set; }
-
-            [JsonProperty("to")]
-            public string To { get; set; }
-
-            [JsonProperty("classOfService")]
-            public string ClassOfService { get; set; }
-
-            [JsonProperty("cabin")]
-            public string Cabin { get; set; }
-
-            [JsonProperty("segmentSequence")]
-            public int SegmentSequence { get; set; }
-
-            [JsonProperty("brandTier")]
-            public string BrandTier { get; set; }
-
-            [JsonProperty("AvailabilitySourceCode")]
-            public string AvailabilitySourceCode { get; set; }
-
-            [JsonProperty("ContentSource")]
-            public string ContentSource { get; set; }
+        public class Identifier
+        {
+            [JsonProperty("value")]
+            public string Value { get; set; }
         }
     }
 }

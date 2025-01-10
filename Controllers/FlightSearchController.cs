@@ -105,6 +105,7 @@ namespace ITQLankaAPI.Controllers
                         {
                             Type = "CatalogProductOfferingsRequestAir",
                             MaxNumberOfUpsellsToReturn = 4,
+                            OffersPerPage = 15,
                             ContentSourceList = new List<string> { "GDS" },
                             PassengerCriteria = new List<PassengerCriteria>
                             {
@@ -123,7 +124,8 @@ namespace ITQLankaAPI.Controllers
                                     To = new Location { Value = request.OnewayDestination }
                                 }
                             },
-                            SearchModifiersAir = searchModifiersAir
+                            SearchModifiersAir = searchModifiersAir,
+                            CustomResponseModifiersAir = null
                         }
                     }
                 };
@@ -237,6 +239,7 @@ namespace ITQLankaAPI.Controllers
                         {
                             Type = "CatalogProductOfferingsRequestAir",
                             MaxNumberOfUpsellsToReturn = 4,
+                            OffersPerPage = 15,
                             ContentSourceList = new List<string> { "GDS" },
                             PassengerCriteria = new List<PassengerCriteria>
                             {
@@ -255,7 +258,12 @@ namespace ITQLankaAPI.Controllers
                                     To = new Location { Value = request.ReturnDestination }
                                 }
                             },
-                            SearchModifiersAir = searchModifiersAir
+                            SearchModifiersAir = searchModifiersAir,
+                            CustomResponseModifiersAir = new CustomResponseModifiersAir
+                            {
+                                Type = "CustomResponseModifiersAir",
+                                SearchRepresentation = "Journey"
+                            }
                         }
                     }
                 };

@@ -1,25 +1,16 @@
-﻿namespace ITQLankaAPI.Models
+﻿using Newtonsoft.Json;
+
+namespace ITQLankaAPI.Models
 {
     public class PriceReq
     {
-        public class FlightProduct
-        {
-            public string ClassOfService { get; set; }
-            public string Cabin { get; set; }
-            public int SegmentSequence { get; set; }
-        }
+        [JsonProperty("id")]
+        public string Id { get; set; }
 
-        public class PassengerCriteria
-        {
-            public int Number { get; set; }
-            public string PassengerTypeCode { get; set; }
-        }
+        [JsonProperty("identifier")]
+        public string Identifier { get; set; }
 
-        public class FlightRequestPrice
-        {
-            public FlightProduct FlightProduct { get; set; }
-            public List<PassengerCriteria> PassengerCriteria { get; set; }
-        }
-
+        [JsonProperty("pid")]
+        public string Pid { get; set; }
     }
 }

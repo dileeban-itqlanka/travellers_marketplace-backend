@@ -20,11 +20,27 @@ namespace ITQLankaAPI.Models
         public string Type { get; set; } = "CatalogProductOfferingsRequestAir";
         [JsonProperty("maxNumberOfUpsellsToReturn")]
         public int MaxNumberOfUpsellsToReturn { get; set; }
+
+        [JsonProperty("offersPerPage")]
+        public int OffersPerPage { get; set; }
+
         [JsonProperty("contentSourceList")]
         public List<string> ContentSourceList { get; set; }
         public List<PassengerCriteria> PassengerCriteria { get; set; }
         public List<SearchCriteriaFlight> SearchCriteriaFlight { get; set; }
         public SearchModifiersAir SearchModifiersAir { get; set; }
+
+        [JsonProperty("CustomResponseModifiersAir")]
+        public CustomResponseModifiersAir CustomResponseModifiersAir { get; set; } // Added this property
+    }
+
+    public class CustomResponseModifiersAir
+    {
+        [JsonProperty("@type")]
+        public string Type { get; set; } = "CustomResponseModifiersAir";
+
+        [JsonProperty("SearchRepresentation")]
+        public string SearchRepresentation { get; set; } = "Journey";
     }
 
     public class PassengerCriteria

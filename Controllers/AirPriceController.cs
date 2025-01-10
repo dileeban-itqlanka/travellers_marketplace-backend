@@ -4,6 +4,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Newtonsoft.Json;
 using System.Net.Http;
 using System.Text;
+using static ITQLankaAPI.Models.AirPrice;
 using static ITQLankaAPI.Models.PriceReq;
 
 namespace ITQLankaAPI.Controllers
@@ -37,47 +38,44 @@ namespace ITQLankaAPI.Controllers
             try
             {
 
-                var airrequest = new AirPrice.EnclosureClass
+                var airRequest = new AirPrice.EnclosureClass
                 {
-                    OfferQueryBuildFromProducts = new AirPrice.OfferQueryBuildFromProducts
+                    OfferQueryBuildFromCatalogProductOfferings = new AirPrice.OfferQueryBuildFromCatalogProductOfferings
                     {
-                    BuildFromProductsRequest = new AirPrice.BuildFromProductsRequestAir
-                    {
-                        PassengerCriteria = new List<AirPrice.PassengerCriteria>
+                        BuildFromCatalogProductOfferingsRequest = new AirPrice.BuildFromCatalogProductOfferingsRequest
                         {
-                            new AirPrice.PassengerCriteria
+                            Type = "BuildFromCatalogProductOfferingsRequestAir",
+                            CatalogProductOfferingsIdentifier = new AirPrice.CatalogProductOfferingsIdentifier
                             {
-                                Number = 1,
-                                PassengerTypeCode = "ADT"
-                            }
-                        },
-                        ProductCriteriaAir = new List<AirPrice.ProductCriteriaAir>
-                        {
-                            new AirPrice.ProductCriteriaAir
-                            {
-                                Sequence = 1,
-                                SpecificFlightCriteria = new List<AirPrice.SpecificFlightCriteria>
+                                Identifier = new AirPrice.Identifier
                                 {
-                                    new AirPrice.SpecificFlightCriteria
+                                    Value = request.Identifier
+                                }
+                            },
+                            CatalogProductOfferingSelection = new List<AirPrice.CatalogProductOfferingSelection>
+                            {
+                                new AirPrice.CatalogProductOfferingSelection
+                                {
+                                    CatalogProductOfferingIdentifier = new AirPrice.CatalogProductOfferingIdentifier
                                     {
-                                        FlightNumber = "225",
-                                        Carrier = "UL",
-                                        DepartureDate = "2025-01-04",
-                                        DepartureTime = "18:40:00",
-                                        ArrivalDate = "2025-01-04",
-                                        ArrivalTime = "21:50:00",
-                                        From = "CMB",
-                                        To = "DXB",
-                                        ClassOfService = "I",
-                                        Cabin = "Business",
-                                        SegmentSequence = 1,
-                                        BrandTier = "",
-                                        AvailabilitySourceCode = "S",
-                                        ContentSource = "GDS"
+                                        Identifier = new AirPrice.Identifier
+                                        {
+                                            Value = request.Id
+                                        }
+                                    },
+                                    ProductIdentifiers = new List<AirPrice.ProductIdentifier>
+                                    {
+                                        new AirPrice.ProductIdentifier
+                                        {
+                                            Identifier = new AirPrice.Identifier
+                                            {
+                                                Value = request.Pid
+                                            }
+                                        }
                                     }
                                 }
-                            }
-                        }
+                            },
+                            ValidateInventoryInd = true
                         }
                     }
                 };
@@ -85,12 +83,13 @@ namespace ITQLankaAPI.Controllers
 
 
 
-                var requestContent = JsonConvert.SerializeObject(airrequest);
+
+                var requestContent = JsonConvert.SerializeObject(airRequest);
                 //string json = JsonConvert.SerializeObject(request, Formatting.Indented);
 
 
                 var client = _httpClientFactory.CreateClient();
-                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.com/11/air/price/offers/buildfromproducts")
+                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.com/11/air/price/offers/buildfromcatalogproductofferings")
                 {
                     Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                 };

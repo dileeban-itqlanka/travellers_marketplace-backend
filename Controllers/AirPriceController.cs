@@ -38,6 +38,56 @@ namespace ITQLankaAPI.Controllers
             try
             {
 
+
+                var catalogProductOfferingSelection = new List<AirPrice.CatalogProductOfferingSelection>
+{
+    new AirPrice.CatalogProductOfferingSelection
+    {
+        CatalogProductOfferingIdentifier = new AirPrice.CatalogProductOfferingIdentifier
+        {
+            Identifier = new AirPrice.Identifier
+            {
+                Value = request.DepartureId
+            }
+        },
+        ProductIdentifiers = new List<AirPrice.ProductIdentifier>
+        {
+            new AirPrice.ProductIdentifier
+            {
+                Identifier = new AirPrice.Identifier
+                {
+                    Value = request.DeparturePid
+                }
+            }
+        }
+    }
+};
+
+                // Add return segment if return data is available
+                if (!string.IsNullOrEmpty(request.ReturnId) && !string.IsNullOrEmpty(request.ReturnPid))
+                {
+                    catalogProductOfferingSelection.Add(new AirPrice.CatalogProductOfferingSelection
+                    {
+                        CatalogProductOfferingIdentifier = new AirPrice.CatalogProductOfferingIdentifier
+                        {
+                            Identifier = new AirPrice.Identifier
+                            {
+                                Value = request.ReturnId
+                            }
+                        },
+                        ProductIdentifiers = new List<AirPrice.ProductIdentifier>
+        {
+            new AirPrice.ProductIdentifier
+            {
+                Identifier = new AirPrice.Identifier
+                {
+                    Value = request.ReturnPid
+                }
+            }
+        }
+                    });
+                }
+
                 var airRequest = new AirPrice.EnclosureClass
                 {
                     OfferQueryBuildFromCatalogProductOfferings = new AirPrice.OfferQueryBuildFromCatalogProductOfferings
@@ -45,6 +95,7 @@ namespace ITQLankaAPI.Controllers
                         BuildFromCatalogProductOfferingsRequest = new AirPrice.BuildFromCatalogProductOfferingsRequest
                         {
                             Type = "BuildFromCatalogProductOfferingsRequestAir",
+                            ValidateInventoryInd = true,
                             CatalogProductOfferingsIdentifier = new AirPrice.CatalogProductOfferingsIdentifier
                             {
                                 Identifier = new AirPrice.Identifier
@@ -52,35 +103,10 @@ namespace ITQLankaAPI.Controllers
                                     Value = request.Identifier
                                 }
                             },
-                            CatalogProductOfferingSelection = new List<AirPrice.CatalogProductOfferingSelection>
-                            {
-                                new AirPrice.CatalogProductOfferingSelection
-                                {
-                                    CatalogProductOfferingIdentifier = new AirPrice.CatalogProductOfferingIdentifier
-                                    {
-                                        Identifier = new AirPrice.Identifier
-                                        {
-                                            Value = request.Id
-                                        }
-                                    },
-                                    ProductIdentifiers = new List<AirPrice.ProductIdentifier>
-                                    {
-                                        new AirPrice.ProductIdentifier
-                                        {
-                                            Identifier = new AirPrice.Identifier
-                                            {
-                                                Value = request.Pid
-                                            }
-                                        }
-                                    }
-                                }
-                            },
-                            ValidateInventoryInd = true
+                            CatalogProductOfferingSelection = catalogProductOfferingSelection
                         }
                     }
                 };
-
-
 
 
 

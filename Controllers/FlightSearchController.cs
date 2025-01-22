@@ -256,7 +256,14 @@ namespace ITQLankaAPI.Controllers
                                     DepartureDate = request.DepartureDate,
                                     From = new Location { Value = request.ReturnDeparture },
                                     To = new Location { Value = request.ReturnDestination }
-                                }
+                                },
+                                new SearchCriteriaFlight
+                                {
+                                    Type = "SearchCriteriaFlight",
+                                    DepartureDate = request.ReturnDate,
+                                    From = new Location { Value = request.ReturnDestination },
+                                    To = new Location { Value = request.ReturnDeparture }
+                                },
                             },
                             SearchModifiersAir = searchModifiersAir,
                             CustomResponseModifiersAir = new CustomResponseModifiersAir

@@ -67,7 +67,11 @@ namespace ITQLankaAPI.Models
     {
         [JsonProperty("value")]
         public string Value { get; set; }
+
+        [JsonProperty("cityOrAirport")]
+        public string CityOrAirport { get; set; } = "Airport Only"; // Default value
     }
+
 
     public class SearchModifiersAir
     {

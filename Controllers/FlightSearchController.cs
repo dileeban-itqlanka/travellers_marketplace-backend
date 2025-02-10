@@ -49,8 +49,8 @@ namespace ITQLankaAPI.Controllers
 
             var token = authorizationHeader.Replace("Bearer ", string.Empty);
 
-
-            string cacheKey = $"FlightRequest_{request.OnewayDeparture}_{request.OnewayDestination}_{request.OnewayDepartureDate}_{request.OnewayFlexibility}_{request.OnewayDirectFlights}_{request.Passengers}_{request.SelectedClass}_{request.DepartureDate}";
+            string passengerDetails = JsonConvert.SerializeObject(request.Passengers);
+            string cacheKey = $"FlightRequest_{request.OnewayDeparture}_{request.OnewayDestination}_{request.OnewayDepartureDate}_{request.OnewayFlexibility}_{request.OnewayDirectFlights}_{passengerDetails}_{request.SelectedClass}_{request.DepartureDate}";
 
             // Check if the response is already cached
             if (_cache.TryGetValue(cacheKey, out string cachedResponse))
@@ -120,8 +120,16 @@ namespace ITQLankaAPI.Controllers
                                 {
                                     Type = "SearchCriteriaFlight",
                                     DepartureDate = request.DepartureDate,
-                                    From = new Location { Value = request.OnewayDeparture },
-                                    To = new Location { Value = request.OnewayDestination }
+                                    From = new Location
+                                {
+                                    Value = request.OnewayDeparture,
+                                    CityOrAirport = "Airport Only" // Set dynamically if needed
+                                },
+                                To = new Location
+                                {
+                                    Value = request.OnewayDestination,
+                                    CityOrAirport = "Airport Only" // Set dynamically if needed
+                                }
                                 }
                             },
                             SearchModifiersAir = searchModifiersAir,
@@ -151,6 +159,19 @@ namespace ITQLankaAPI.Controllers
 
                 if (response.IsSuccessStatusCode)
                 {
+                    //var rawSearchResponse = JsonConvert.DeserializeObject<SearchResponse>(responseBody);
+
+                    // Process the raw search results using the FlightService
+                    //var processedResults = _catalogService.ProcessCatalogData(SearchResponse);
+
+                    // Cache the processed response
+                    //var cacheOptions = new MemoryCacheEntryOptions()
+                    //    .SetSlidingExpiration(TimeSpan.FromMinutes(10)) // Reset expiration time on access
+                    //    .SetAbsoluteExpiration(TimeSpan.FromHours(1));  // Absolute expiration after 1 hour
+                    //_cache.Set(cacheKey, responseBody, cacheOptions); // Cache the raw response
+
+                    //return Ok(rawSearchResponse);
+
                     var cacheOptions = new MemoryCacheEntryOptions()
                     .SetSlidingExpiration(TimeSpan.FromMinutes(10)) // Reset expiration time on access
                     .SetAbsoluteExpiration(TimeSpan.FromHours(1));  // Absolute expiration after 1 hour
@@ -184,8 +205,8 @@ namespace ITQLankaAPI.Controllers
 
             var token = authorizationHeader.Replace("Bearer ", string.Empty);
 
-
-            string cacheKey = $"FlightRequest_{request.ReturnDeparture}_{request.ReturnDestination}_{request.ReturnDepartureDate}_{request.ReturnReturnDate}{request.ReturnFlexibility}_{request.ReturnDirectFlights}_{request.Passengers}_{request.SelectedClass}_{request.DepartureDate}_{request.ReturnDate}";
+            string passengerDetails = JsonConvert.SerializeObject(request.Passengers);
+            string cacheKey = $"FlightRequest_{request.ReturnDeparture}_{request.ReturnDestination}_{request.ReturnDepartureDate}_{request.ReturnReturnDate}{request.ReturnFlexibility}_{request.ReturnDirectFlights}_{passengerDetails}_{request.SelectedClass}_{request.DepartureDate}_{request.ReturnDate}";
 
             // Check if the response is already cached
             if (_cache.TryGetValue(cacheKey, out string cachedResponse))

@@ -1,5 +1,6 @@
 using ITQLankaAPI.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -59,8 +60,11 @@ app.UseHttpsRedirection();
 // Apply the CORS policy globally
 //app.UseCors("AllowSpecificOrigin");
 app.UseCors("AllowAll");
-
-app.UseAuthorization();
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(Path.Combine(Directory.GetCurrentDirectory(), "Airline-Logos")),
+    RequestPath = "/Airline-Logos"
+}); app.UseAuthorization();
 
 app.MapControllers();
 

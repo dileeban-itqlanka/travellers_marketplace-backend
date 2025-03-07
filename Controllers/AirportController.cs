@@ -20,10 +20,10 @@ namespace ITQLankaAPI.Controllers
         }
 
         // GET: api/airport
-        [HttpGet]
-        public async Task<ActionResult<IEnumerable<Airports>>> GetAirports()
-        {
-            return await _context.Airports.ToListAsync();
-        }
+        //[HttpGet]
+        //public async Task<ActionResult<IEnumerable<Airports>>> GetAirports()
+        //{
+        //    return await _context.Airports.ToListAsync();
+        //}
     }
 }

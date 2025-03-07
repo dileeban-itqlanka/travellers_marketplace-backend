@@ -18,8 +18,9 @@ namespace ITQLankaAPI.Controllers
         }
 
         [HttpPost("add-traveler")]
-        public async Task<IActionResult> Traveler([FromBody] List<Traveller> request, [FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "WorkbenchId")] string workbenchId)
+        public async Task<IActionResult> Traveler([FromBody] TravelerRequest request,[FromHeader(Name = "Authorization")] string authorizationHeader,[FromHeader(Name = "WorkbenchId")] string workbenchId)
         {
+     
             if (!ModelState.IsValid)
             {
                 return BadRequest(ModelState);
@@ -43,59 +44,61 @@ namespace ITQLankaAPI.Controllers
                 var client = _httpClientFactory.CreateClient();
                 var responses = new List<string>();
 
-                // Loop through the array of travelers
-                foreach (var traveler in request)
+                foreach (var traveler in request.Travelers)
                 {
 
-                    var externalTraveler = new ExternalTraveler
+                    var externalRequest = new
                     {
-                        Gender = traveler.Gender,
-                        BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
-                        Id = "trav_1", // Example ID, can be dynamically generated
-                        PassengerTypeCode = "ADT", // Example passenger type code
-                        PersonName = new PersonNameDetail
+                        Traveler = new ExternalTraveler
                         {
-                            Given = traveler.Given,
-                            Surname = traveler.Surname
-                        },
-                        Telephone = new List<TelephoneDetail>
-                {
-                    new TelephoneDetail
-                    {
-                        CountryAccessCode = "1", // Example country code
-                        PhoneNumber = traveler.PhoneNumber,
-                        Id = "4"
-                    }
-                },
-                        Email = new List<EmailDetail>
-                {
-                    new EmailDetail
-                    {
-                        Value = traveler.Email
-                    }
-                },
-                        TravelDocument = new List<TravelDocumentDetail>
-                {
-                    new TravelDocumentDetail
-                    {
-                        DocNumber = traveler.DocNumber,
-                        DocType = traveler.DocType,
-                        ExpireDate = traveler.ExpireDate.ToString("yyyy-MM-dd"),
-                        IssueCountry = "US", // Example issue country
-                        BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
-                        Gender = traveler.Gender,
-                        PersonName = new PersonNameDetail
-                        {
-                            Given = traveler.Given,
-                            Surname = traveler.Surname
+                            Gender = traveler.Gender, // Ensure correct format ("M"/"F" if required)
+                            BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
+                            Id = "trav_1",
+                            PassengerTypeCode = "ADT",
+                            PersonName = new PersonNameDetail
+                            {
+                                Given = traveler.Given,
+                                Surname = traveler.Surname
+                            },
+                            Telephone = new List<TelephoneDetail>
+                                {
+                                    new TelephoneDetail
+                                    {
+                                        CountryAccessCode = "1",
+                                        PhoneNumber = traveler.PhoneNumber,
+                                        Id = "4"
+                                    }
+                                },
+                                                    Email = new List<EmailDetail>
+                                {
+                                    new EmailDetail
+                                    {
+                                        Value = traveler.Email
+                                    }
+                                },
+                                                    TravelDocument = new List<TravelDocumentDetail>
+                                {
+                                    new TravelDocumentDetail
+                                    {
+                                        DocNumber = traveler.DocNumber,
+                                        DocType = traveler.DocType,
+                                        ExpireDate = traveler.ExpireDate.ToString("yyyy-MM-dd"),
+                                        IssueCountry = "US",
+                                        BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
+                                        Gender = traveler.Gender,
+                                        PersonName = new PersonNameDetail
+                                        {
+                                            Given = traveler.Given,
+                                            Surname = traveler.Surname
+                                        }
+                                    }
+                                }
                         }
-                    }
-                }
                     };
 
-                    var requestContent = JsonConvert.SerializeObject(externalTraveler);
+                    var requestContent = JsonConvert.SerializeObject(externalRequest);
 
-                    var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.com/11/air/book/traveler/reservationworkbench/{{reservationIdDevKit}}/travelers")
+                    var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.com/11/air/book/traveler/reservationworkbench/{{workbenchId}}/travelers")
                     {
                         Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                     };
@@ -121,8 +124,22 @@ namespace ITQLankaAPI.Controllers
                     }
                 }
 
-                // Return a response containing all the successful responses from the external API calls
-                return Ok(responses);
+                // **STEP 2: Fetch the reservation after adding traveler(s)**
+                var reservationUrl = $"https://api.pp.travelport.com/11/air/book/reservation/reservations/{workbenchId}";
+                var reservationRequest = new HttpRequestMessage(HttpMethod.Get, reservationUrl);
+                reservationRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                reservationRequest.Headers.Add("Accept", "application/json");
+
+                var reservationResponse = await client.SendAsync(reservationRequest);
+                var reservationBody = await reservationResponse.Content.ReadAsStringAsync();
+
+                if (!reservationResponse.IsSuccessStatusCode)
+                {
+                    return StatusCode((int)reservationResponse.StatusCode, $"Error fetching reservation: {reservationBody}");
+                }
+
+                // **Return all responses (traveler + reservation)**
+                return Ok(new { Travelers = responses, Reservation = reservationBody });
             }
             catch (Exception ex)
             {

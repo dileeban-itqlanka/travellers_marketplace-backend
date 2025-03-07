@@ -2,6 +2,12 @@
 
 namespace ITQLankaAPI.Models
 {
+    public class TravelerRequest
+    {
+        [JsonProperty("travelers")]  // Ensure correct JSON mapping
+        public Traveller[] Travelers { get; set; }
+    }
+
     public class Traveller
     {
         public string Given { get; set; }
@@ -18,11 +24,6 @@ namespace ITQLankaAPI.Models
     }
 
     // Wrapper class for handling an array of travelers
-    public class TravelerRequest
-    {
-        public Traveller[] Travelers { get; set; }
-    }
-
     public class ExternalTraveler
     {
         [JsonProperty("gender")]

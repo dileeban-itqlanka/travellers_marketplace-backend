@@ -33,20 +33,19 @@ namespace ITQLankaAPI.Controllers
 
             try
             {
-
-                var initializerequest = new Workbench
+                var initializeRequest = new Workbench
                 {
-                     ReservationID = new ReservationID()
+                    ReservationID = new ReservationID()
                 };
 
-                var requestContent = JsonConvert.SerializeObject(initializerequest);
+                var requestContent = JsonConvert.SerializeObject(initializeRequest);
 
                 var client = _httpClientFactory.CreateClient();
                 var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.com/11/air/book/session/reservationworkbench")
                 {
                     Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                 };
-                httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authorizationHeader.Replace("Bearer ", ""));
+                httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
                 httpRequestMessage.Headers.Add("Accept", "application/json");
                 httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
                 httpRequestMessage.Headers.Add("taxBreakDown", "true");
@@ -56,7 +55,24 @@ namespace ITQLankaAPI.Controllers
 
                 if (response.IsSuccessStatusCode)
                 {
-                    return Ok(responseBody);
+                    var responseObject = JsonConvert.DeserializeObject<dynamic>(responseBody);
+                    //string reservationId = responseObject?.ReservationResponse.Reservation.Identifier.value;
+                    string reservationId = "496a40e6-e1a7-4bfc-9d9a-04d8e2690520";
+
+                    if (string.IsNullOrEmpty(reservationId))
+                    {
+                        return StatusCode(500, "Failed to retrieve Reservation ID from the Travelport API.");
+                    }
+
+
+                    //var response = await client.SendAsync(httpRequestMessage);
+                    //var responseBody = await response.Content.ReadAsStringAsync();
+                    // Call AddOffer after successful initialization
+                    var addOfferResponse = await AddOfferInternal(token, reservationId);
+
+
+                    return Ok(new { initializeResponse = responseBody, addOfferResponse });
+
                 }
                 else
                 {
@@ -67,6 +83,40 @@ namespace ITQLankaAPI.Controllers
             catch (Exception ex)
             {
                 return StatusCode(500, $"An error occurred: {ex.Message}");
+            }
+        }
+
+        private async Task<string> AddOfferInternal(string token, string reservationId)
+        {
+            try
+            {
+                var addOfferRequest = new Workbench
+                {
+                    ReservationID = new ReservationID()
+                };
+
+                var requestContent = JsonConvert.SerializeObject(addOfferRequest);
+
+                var client = _httpClientFactory.CreateClient();
+                var url = $"https://api.pp.travelport.com/11/air/book/airoffer/reservationworkbench/{reservationId}/offers/buildfromcatalogproductofferings";
+
+                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, url)
+                {
+                    Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
+                };
+                httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                httpRequestMessage.Headers.Add("Accept", "application/json");
+                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+                httpRequestMessage.Headers.Add("taxBreakDown", "true");
+
+                var response = await client.SendAsync(httpRequestMessage);
+                var responseBody = await response.Content.ReadAsStringAsync();
+
+                return responseBody;
+            }
+            catch (Exception ex)
+            {
+                return $"An error occurred in AddOffer: {ex.Message}";
             }
         }
     }

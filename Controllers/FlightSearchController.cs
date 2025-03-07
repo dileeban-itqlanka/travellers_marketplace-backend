@@ -22,6 +22,8 @@ namespace ITQLankaAPI.Controllers
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IDistributedCache _distributedCache;
         private readonly IMemoryCache _cache;
+        List<CatalogProductOffering> sequenceOneOfferings = new List<CatalogProductOffering>();
+        List<CatalogProductOffering> sequenceTwoOfferings = new List<CatalogProductOffering>();
 
 
 
@@ -138,11 +140,7 @@ namespace ITQLankaAPI.Controllers
                     }
                 };
 
-
-
                 var requestContent = JsonConvert.SerializeObject(travelportRequest);
-
-                // Make the API call
                 var client = _httpClientFactory.CreateClient();
                 var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.com/11/air/catalog/search/catalogproductofferings")
                 {
@@ -153,29 +151,29 @@ namespace ITQLankaAPI.Controllers
                 httpRequestMessage.Headers.Add("Accept", "application/json");
                 httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
                 httpRequestMessage.Headers.Add("taxBreakDown", "true");
-
                 var response = await client.SendAsync(httpRequestMessage);
                 var responseBody = await response.Content.ReadAsStringAsync();
 
                 if (response.IsSuccessStatusCode)
                 {
-                    //var rawSearchResponse = JsonConvert.DeserializeObject<SearchResponse>(responseBody);
-
-                    // Process the raw search results using the FlightService
-                    //var processedResults = _catalogService.ProcessCatalogData(SearchResponse);
-
-                    // Cache the processed response
-                    //var cacheOptions = new MemoryCacheEntryOptions()
-                    //    .SetSlidingExpiration(TimeSpan.FromMinutes(10)) // Reset expiration time on access
-                    //    .SetAbsoluteExpiration(TimeSpan.FromHours(1));  // Absolute expiration after 1 hour
-                    //_cache.Set(cacheKey, responseBody, cacheOptions); // Cache the raw response
-
-                    //return Ok(rawSearchResponse);
-
                     var cacheOptions = new MemoryCacheEntryOptions()
-                    .SetSlidingExpiration(TimeSpan.FromMinutes(10)) // Reset expiration time on access
-                    .SetAbsoluteExpiration(TimeSpan.FromHours(1));  // Absolute expiration after 1 hour
-                    _cache.Set(cacheKey, responseBody, cacheOptions); // Cache the response
+                        .SetSlidingExpiration(TimeSpan.FromMinutes(10))  
+                        .SetAbsoluteExpiration(TimeSpan.FromHours(1));  
+                    _cache.Set(cacheKey, responseBody, cacheOptions);
+                    Console.WriteLine("Raw JSON Response: " + responseBody);
+
+                    var searchResults = JsonConvert.DeserializeObject<CatalogProductOfferingsResponseWrapper>(responseBody);
+
+                    if (searchResults != null)
+                    {
+                        ProcessCatalogProductOfferings(searchResults); 
+                        return Ok(new
+                        {
+                            SequenceOneOfferings = sequenceOneOfferings,
+                            SequenceTwoOfferings = sequenceTwoOfferings
+                        });
+                    }
+
                     return Ok(responseBody);
                 }
                 else
@@ -189,6 +187,106 @@ namespace ITQLankaAPI.Controllers
                 return StatusCode(500, $"An error occurred: {ex.Message}");
             }
         }
+
+        public void ProcessCatalogProductOfferings(CatalogProductOfferingsResponseWrapper Results)
+        {
+            var searchResults = Results.Response;
+
+            if (searchResults?.Result?.Type == "Result")
+            {
+                Console.WriteLine("Raw data: ", searchResults);
+                var catalogProductOfferings = searchResults.CatalogProductOfferings?.CatalogProductOffering ?? new List<CatalogProductOffering>();
+                var transactionId = searchResults.TransactionId;
+                var identifier = searchResults.CatalogProductOfferings?.Identifier?.Value;
+                var brandReferenceList = searchResults.ReferenceList?.ElementAtOrDefault(3)?.Brand ?? new List<Brand>();
+                var referenceTermsList = searchResults.ReferenceList?.ElementAtOrDefault(2)?.TermsAndConditions ?? new List<TermsAndConditions>();
+                var referenceProductList = searchResults.ReferenceList?.ElementAtOrDefault(1)?.Product ?? new List<Product>();
+
+
+                var carriers = new List<string>();
+
+                // Process each catalog product offering
+                foreach (var catalogProductOffering in catalogProductOfferings)
+                {
+                    //var productBrandOptions = catalogProductOffering.ProductBrandOptions = new List<ProductBrandOptions>();
+                    var productBrandOptions = catalogProductOffering.ProductBrandOptions;
+
+                    // Iterate through ProductBrandOptions
+                    foreach (var option in productBrandOptions)
+                    {
+                        if (option.FlightRefs != null && option.FlightRefs.Count > 0)
+                        {
+                            // Get flight details reference list
+                            var referenceListFlight = searchResults.ReferenceList?.FirstOrDefault()?.Flight ?? new List<FlightDetail>();
+
+                            // Map FlightRefIds to full FlightDetail objects
+                            //option.FlightRefsDetails = option.FlightRefs
+                            //    .Select(refId => referenceListFlight.FirstOrDefault(flight => flight.Id == refId))
+                            //    .Where(flight => flight != null)
+                            //    .ToList();
+
+                            //// Extract carrier names for tracking
+                            //foreach (var flight in option.FlightRefsDetails)
+                            //{
+                            //    var carrierName = flight.OperatingCarrierName ?? flight.Carrier ?? "Unknown Carrier";
+                            //    if (!carriers.Contains(carrierName))
+                            //    {
+                            //        carriers.Add(carrierName);
+                            //    }
+                            //}
+                        }
+
+                    }
+
+                    var productBrandOfferings = catalogProductOffering.ProductBrandOptions;
+
+                    foreach (var brandOffering in productBrandOfferings)
+                    {
+                        var brandReff = brandOffering.ProductBrandOffering ?? new List<ProductBrandOffering>();
+
+                        foreach (var brand in brandReff)
+                        {
+                            // Map Brand references
+                            if (brand.Brand != null)
+                            {
+                                var brandmapref = brand.Brand.BrandRef ?? "b0";
+                                var matchedBrand = brandReferenceList.FirstOrDefault(b => b.Id == brandmapref);
+                                brand.Brand.BrandRef = matchedBrand?.Id ?? brandmapref;
+                            }
+
+                            // Map Terms references
+                            if (brand.TermsAndConditions != null)
+                            {
+                                var termsRef = brand.TermsAndConditions.TermsAndConditionsRef ?? "";
+                                var matchedTerm = referenceTermsList.FirstOrDefault(term => term.Id == termsRef);
+                                brand.TermsAndConditions.TermsAndConditionsRef = matchedTerm?.Id ?? termsRef;
+                            }
+
+                            // Map Product references
+                            if (brand.Product != null && brand.Product.Count > 0)
+                            {
+                                var productRef = brand.Product[0].ProductRef ?? null;
+                                var matchedProduct = referenceProductList.FirstOrDefault(prod => prod.Id == productRef);
+                                brand.Product[0].ProductRef = matchedProduct?.Id ?? productRef;
+                            }
+                        }
+                    }
+
+                    // Sort based on sequence
+                    if (catalogProductOffering.Sequence == 1)
+                    {
+                        // Store sequence 1 offerings
+                        sequenceOneOfferings.Add(catalogProductOffering);
+                    }
+                    else if (catalogProductOffering.Sequence == 2)
+                    {
+                        // Store sequence 2 offerings
+                        sequenceTwoOfferings.Add(catalogProductOffering);
+                    }
+                }
+            }
+        }
+
 
         [HttpPost("return")]
         public async Task<IActionResult> BookReturnFlight([FromBody] ReturnFlightRequest request, [FromHeader(Name = "Authorization")] string authorizationHeader)

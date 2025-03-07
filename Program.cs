@@ -10,8 +10,8 @@ builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
 
 
-builder.Services.AddDbContext<ITQLankaAPI.Data.DBContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+//builder.Services.AddDbContext<ITQLankaAPI.Data.DBContext>(options =>
+//    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 // Enable CORS policy to allow specific origins
 //builder.Services.AddCors(options =>
 //{

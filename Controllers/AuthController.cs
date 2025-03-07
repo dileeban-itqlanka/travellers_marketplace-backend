@@ -12,72 +12,72 @@ namespace ITQLankaAPI.Controllers
     public class AuthController : Controller
     {
         private readonly IHttpClientFactory _httpClientFactory;
-        private readonly DBContext _context;
+        //private readonly DBContext _context;
 
-        public AuthController(IHttpClientFactory httpClientFactory, DBContext context)
+        public AuthController(IHttpClientFactory httpClientFactory)
         {
             _httpClientFactory = httpClientFactory;
-            _context = context;
+            //_context = context;
         }
 
         [HttpPost("authorize")]
         public async Task<IActionResult> Authorize([FromBody] AuthorizeRequest request)
         {
             // Fetch the credentials based on the PCC
-            var credentials = await _context.ApiCredentials
-                .FirstOrDefaultAsync(c => c.PCC == request.PCC);
+            //var credentials = await _context.ApiCredentials
+            //    .FirstOrDefaultAsync(c => c.PCC == request.PCC);
 
-            if (credentials == null)
-            {
-                return NotFound("Credentials not found for the provided PCC.");
-            }
+            //if (credentials == null)
+            //{
+            //    return NotFound("Credentials not found for the provided PCC.");
+            //}
 
             // Now that we have the credentials, we'll call the main API
-            var result = await CallMainApiAsync(credentials);
+            var result = await CallMainApiAsync();
 
             return Ok(result);
         }
 
         // Endpoint for inserting API credentials
         [HttpPost("add-credentials")]
-        public async Task<IActionResult> AddCredentials([FromBody] ApiCredentials request)
-        {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(ModelState);
-            }
+        //public async Task<IActionResult> AddCredentials([FromBody] ApiCredentials request)
+        //{
+        //    if (!ModelState.IsValid)
+        //    {
+        //        return BadRequest(ModelState);
+        //    }
 
-            // Ensure that no duplicate PCC exists
-            var existingCredentials = await _context.ApiCredentials
-                .FirstOrDefaultAsync(c => c.PCC == request.PCC);
+        //    // Ensure that no duplicate PCC exists
+        //    var existingCredentials = await _context.ApiCredentials
+        //        .FirstOrDefaultAsync(c => c.PCC == request.PCC);
 
-            if (existingCredentials != null)
-            {
-                return Conflict("Credentials for the provided PCC already exist.");
-            }
+        //    if (existingCredentials != null)
+        //    {
+        //        return Conflict("Credentials for the provided PCC already exist.");
+        //    }
 
-            // Insert new credentials into the database
-            _context.ApiCredentials.Add(request);
-            await _context.SaveChangesAsync();
+        //    // Insert new credentials into the database
+        //    _context.ApiCredentials.Add(request);
+        //    await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetCredentials), new { pcc = request.PCC }, request);
-        }
+        //    return CreatedAtAction(nameof(GetCredentials), new { pcc = request.PCC }, request);
+        //}
 
         // Endpoint for retrieving credentials based on PCC
-        [HttpGet("credentials/{pcc}")]
-        public async Task<IActionResult> GetCredentials(string pcc)
-        {
-            var credentials = await _context.ApiCredentials
-                .FirstOrDefaultAsync(c => c.PCC == pcc);
+        //[HttpGet("credentials/{pcc}")]
+        //public async Task<IActionResult> GetCredentials(string pcc)
+        //{
+        //    var credentials = await _context.ApiCredentials
+        //        .FirstOrDefaultAsync(c => c.PCC == pcc);
 
-            if (credentials == null)
-            {
-                return NotFound("Credentials not found for the provided PCC.");
-            }
+        //    if (credentials == null)
+        //    {
+        //        return NotFound("Credentials not found for the provided PCC.");
+        //    }
 
-            return Ok(credentials);
-        }
-        private async Task<string> CallMainApiAsync(ApiCredentials credentials)
+        //    return Ok(credentials);
+        //}
+        private async Task<string> CallMainApiAsync()
         {
             // Here, you'll call the main API using the stored credentials
             var httpClient = _httpClientFactory.CreateClient();

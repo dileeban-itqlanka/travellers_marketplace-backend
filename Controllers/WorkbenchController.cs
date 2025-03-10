@@ -1,6 +1,7 @@
 ﻿using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
+using System.Net.Http;
 using System.Text;
 
 namespace ITQLankaAPI.Controllers
@@ -119,5 +120,74 @@ namespace ITQLankaAPI.Controllers
                 return $"An error occurred in AddOffer: {ex.Message}";
             }
         }
+
+        [HttpPost("fetch")]
+        public async Task<IActionResult> GetReservation(
+             [FromHeader(Name = "Authorization")] string authorizationHeader,
+             [FromBody] ReservationRequest request)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
+
+            if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
+            {
+                return BadRequest("Invalid or missing Authorization header.");
+            }
+
+            var token = authorizationHeader.Replace("Bearer ", string.Empty);
+            string baseURL = "https://your-external-api.com"; // Update with actual base URL
+            string version = "v1"; // Update with actual API version
+
+            string externalApiUrl = $"{baseURL}/{version}/air/book/reservation/reservations/{request.DevKitId}";
+
+            try
+            {
+                var client = _httpClientFactory.CreateClient();
+                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Get, externalApiUrl);
+                httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                httpRequestMessage.Headers.Add("Accept", "application/json");
+
+                var response = await client.SendAsync(httpRequestMessage);
+                var responseBody = await response.Content.ReadAsStringAsync();
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var reservationResponse = JsonConvert.DeserializeObject<dynamic>(responseBody);
+                    string reservationId = "496a40e6-e1a7-4bfc-9d9a-04d8e2690520"; // Replace with actual extraction logic
+
+                    if (string.IsNullOrEmpty(reservationId))
+                    {
+                        return StatusCode(500, "Failed to retrieve Reservation ID from the external API.");
+                    }
+
+                    // Call ProcessReservationInternal after successful fetch
+                    var processResponse = await ProcessReservationInternal(token, reservationId);
+
+                    return Ok(new { reservationResponse, processResponse });
+                }
+                else
+                {
+                    return StatusCode((int)response.StatusCode, $"Error from external API: {responseBody}");
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred: {ex.Message}");
+            }
+        }
+
+        private async Task<string> ProcessReservationInternal(string token, string reservationId)
+        {
+            // Implement your logic for processing the reservation here
+            await Task.Delay(500); // Simulating async work
+            return $"Processed reservation with ID: {reservationId}";
+        }
     }
+}
+
+public class ReservationRequest
+{
+    public string DevKitId { get; set; }
 }

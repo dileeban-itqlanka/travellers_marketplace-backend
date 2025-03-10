@@ -50,8 +50,23 @@ namespace ITQLankaAPI.Models
         public string Id { get; set; }
         public DepartureDetail Departure { get; set; }
         public ArrivalDetail Arrival { get; set; }
+        public string Terminal { get; set; }
         public string AvailabilitySourceCode { get; set; }
         public string OperatingCarrierName { get; set; }
+        public List<IntermediateStop> IntermediateStop { get; set; }
+    }
+
+
+    public class IntermediateStop
+    {
+        public string ArrivalFlightDuration { get; set; }
+        public string DepartureFlightDuration { get; set; }
+        public string Duration { get; set; }
+        public DateTime ArrivalDate { get; set; }
+        public DateTime DepartureDate { get; set; }
+        public string ArrivalTime { get; set; }
+        public string DepartureTime { get; set; }
+        public string Value { get; set; }
     }
 
     public class DepartureDetail
@@ -96,8 +111,13 @@ namespace ITQLankaAPI.Models
     {
         [JsonProperty("@type")]
         public string Type { get; set; } = "FlightID";
+
         public string FlightRef { get; set; }
+
+        // Optional: Reference to the full FlightDetail object
+        public FlightDetail FullFlightDetail { get; set; }
     }
+
 
     public class PassengerFlight
     {
@@ -282,7 +302,7 @@ namespace ITQLankaAPI.Models
         [JsonProperty("@type")]
         public string Type { get; set; } = "ProductBrandOptions";
         public List<string> FlightRefs { get; set; }
-        //public List<FlightDetail> FlightRefsDetails { get; set; } = new List<FlightDetail>();
+        public List<FlightDetail> FlightRefsDetails { get; set; } = new List<FlightDetail>();
         public List<ProductBrandOffering> ProductBrandOffering { get; set; }
     }
 
@@ -290,12 +310,28 @@ namespace ITQLankaAPI.Models
     {
         [JsonProperty("@type")]
         public string Type { get; set; } = "ProductBrandOffering";
+        public Price Price { get; set; }
         public BrandID Brand { get; set; }
+        public List<Brand> BrandDetail { get; set; } = new List<Brand>();
         public List<ProductID> Product { get; set; }
+        public List<Product> ProductDetail { get; set; } = new List<Product>();
         public TermsAndConditionsID TermsAndConditions { get; set; }
+        public List<TermsAndConditions> TermsAndConditionDetail { get; set; } = new List<TermsAndConditions>();
         public List<string> CombinabilityCode { get; set; }
         public BestCombinablePriceDetail BestCombinablePrice { get; set; }
         public string ContentSource { get; set; }
+    }
+
+    public class Price
+    {
+        [JsonProperty("@type")]
+        public string Type { get; set; } = "PriceDetail";
+        public CurrencyCode CurrencyCode { get; set; }
+        public decimal Base { get; set; }
+        public decimal TotalTaxes { get; set; }
+        public decimal TotalFees { get; set; }
+        public decimal TotalPrice { get; set; }
+        public List<PriceBreakdownAir> PriceBreakdown { get; set; }
     }
 
     public class ProductID

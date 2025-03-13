@@ -10,12 +10,15 @@ namespace ITQLankaAPI.Models
 
     public class Traveller
     {
+        public string PassengerTypeCode { get; set; }
         public string Given { get; set; }
         public string Surname { get; set; }
         public string Gender { get; set; }
         public DateTime BirthDate { get; set; }
         public string PhoneNumber { get; set; }
         public string Email { get; set; }
+        public string IssueCountry { get; set; }
+        public string CountryAccessCode { get; set; }
         public string DocNumber { get; set; }
         public string DocType { get; set; }
         public DateTime ExpireDate { get; set; }
@@ -74,8 +77,6 @@ namespace ITQLankaAPI.Models
         [JsonProperty("phoneNumber")]
         public string PhoneNumber { get; set; }
 
-        [JsonProperty("id")]
-        public string Id { get; set; }
     }
 
     public class EmailDetail

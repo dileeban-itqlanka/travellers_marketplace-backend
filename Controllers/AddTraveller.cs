@@ -1,6 +1,7 @@
 ﻿using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
+using System.Net.Http;
 using System.Text;
 
 namespace ITQLankaAPI.Controllers
@@ -53,8 +54,8 @@ namespace ITQLankaAPI.Controllers
                         {
                             Gender = traveler.Gender, // Ensure correct format ("M"/"F" if required)
                             BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
-                            Id = "trav_1",
-                            PassengerTypeCode = "ADT",
+                            //Id = "trav_1",
+                            PassengerTypeCode = traveler.PassengerTypeCode,
                             PersonName = new PersonNameDetail
                             {
                                 Given = traveler.Given,
@@ -64,9 +65,8 @@ namespace ITQLankaAPI.Controllers
                                 {
                                     new TelephoneDetail
                                     {
-                                        CountryAccessCode = "1",
+                                        CountryAccessCode = traveler.CountryAccessCode,
                                         PhoneNumber = traveler.PhoneNumber,
-                                        Id = "4"
                                     }
                                 },
                                                     Email = new List<EmailDetail>
@@ -83,7 +83,7 @@ namespace ITQLankaAPI.Controllers
                                         DocNumber = traveler.DocNumber,
                                         DocType = traveler.DocType,
                                         ExpireDate = traveler.ExpireDate.ToString("yyyy-MM-dd"),
-                                        IssueCountry = "US",
+                                        IssueCountry = traveler.IssueCountry,
                                         BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
                                         Gender = traveler.Gender,
                                         PersonName = new PersonNameDetail
@@ -98,7 +98,7 @@ namespace ITQLankaAPI.Controllers
 
                     var requestContent = JsonConvert.SerializeObject(externalRequest);
 
-                    var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.com/11/air/book/traveler/reservationworkbench/{{workbenchId}}/travelers")
+                    var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, $"https://api.pp.travelport.com/11/air/book/traveler/reservationworkbench/{workbenchId}/travelers")
                     {
                         Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                     };
@@ -108,6 +108,9 @@ namespace ITQLankaAPI.Controllers
                     httpRequestMessage.Headers.Add("Accept", "application/json");
                     httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
                     httpRequestMessage.Headers.Add("taxBreakDown", "true");
+
+                    //function to add to aray 
+                    // end
 
                     var response = await client.SendAsync(httpRequestMessage);
                     var responseBody = await response.Content.ReadAsStringAsync();
@@ -129,6 +132,8 @@ namespace ITQLankaAPI.Controllers
                 var reservationRequest = new HttpRequestMessage(HttpMethod.Get, reservationUrl);
                 reservationRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
                 reservationRequest.Headers.Add("Accept", "application/json");
+                reservationRequest.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+                reservationRequest.Headers.Add("taxBreakDown", "true");
 
                 var reservationResponse = await client.SendAsync(reservationRequest);
                 var reservationBody = await reservationResponse.Content.ReadAsStringAsync();

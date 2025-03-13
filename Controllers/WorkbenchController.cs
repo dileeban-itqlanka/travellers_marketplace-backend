@@ -1,6 +1,8 @@
 ﻿using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi.Any;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Net.Http;
 using System.Text;
 
@@ -18,7 +20,7 @@ namespace ITQLankaAPI.Controllers
         }
 
         [HttpPost("initialize")]
-        public async Task<IActionResult> Workbench([FromHeader(Name = "Authorization")] string authorizationHeader)
+        public async Task<IActionResult> Workbench([FromHeader(Name = "Authorization")] string authorizationHeader, [FromBody] dynamic requestBody)
         {
             if (!ModelState.IsValid)
             {
@@ -58,7 +60,7 @@ namespace ITQLankaAPI.Controllers
                 {
                     var responseObject = JsonConvert.DeserializeObject<dynamic>(responseBody);
                     //string reservationId = responseObject?.ReservationResponse.Reservation.Identifier.value;
-                    string reservationId = "496a40e6-e1a7-4bfc-9d9a-04d8e2690520";
+                    string reservationId = responseObject.ReservationResponse.Reservation.Identifier.value;
 
                     if (string.IsNullOrEmpty(reservationId))
                     {
@@ -69,10 +71,10 @@ namespace ITQLankaAPI.Controllers
                     //var response = await client.SendAsync(httpRequestMessage);
                     //var responseBody = await response.Content.ReadAsStringAsync();
                     // Call AddOffer after successful initialization
-                    var addOfferResponse = await AddOfferInternal(token, reservationId);
+                    var addOfferResponse = await AddOfferInternal(token, reservationId, requestBody);
 
 
-                    return Ok(new { initializeResponse = responseBody, addOfferResponse });
+                    return Ok(new { initializeResponse = reservationId, addOfferResponse });
 
                 }
                 else
@@ -87,13 +89,53 @@ namespace ITQLankaAPI.Controllers
             }
         }
 
-        private async Task<string> AddOfferInternal(string token, string reservationId)
+        private async Task<string> AddOfferInternal(string token, string reservationId, dynamic requestBody)
         {
             try
             {
-                var addOfferRequest = new Workbench
+                var requestData = JsonConvert.DeserializeObject<JObject>(requestBody.ToString());
+
+                string identifier = requestData["identifier"]?.ToString();
+                string offerId = requestData["offerId"]?.ToString();
+                string productId = requestData["productId"]?.ToString();
+
+                if (!string.IsNullOrEmpty(identifier) && identifier.EndsWith("_PC"))
                 {
-                    ReservationID = new ReservationID()
+                    identifier = identifier.Substring(0, identifier.Length - 3); // Remove last 3 characters (_PC)
+                }
+
+                if (string.IsNullOrEmpty(identifier) || string.IsNullOrEmpty(offerId) || string.IsNullOrEmpty(productId))
+                {
+                    return "Error: Missing required fields in requestBody.";
+                }
+
+                var addOfferRequest = new
+                {
+                    OfferQueryBuildFromCatalogProductOfferings = new
+                    {
+                        BuildFromCatalogProductOfferingsRequest = new
+                        {
+                            @type = "BuildFromCatalogProductOfferingsRequestAir",
+                            CatalogProductOfferingsIdentifier = new
+                            {
+                                Identifier = new { value = identifier }
+                            },
+                            CatalogProductOfferingSelection = new[]
+                            {
+                        new
+                        {
+                            CatalogProductOfferingIdentifier = new
+                            {
+                                Identifier = new { value = offerId }
+                            },
+                            ProductIdentifier = new[]
+                            {
+                                new { Identifier = new { value = productId } }
+                            }
+                        }
+                    }
+                        }
+                    }
                 };
 
                 var requestContent = JsonConvert.SerializeObject(addOfferRequest);

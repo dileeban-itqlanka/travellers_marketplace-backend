@@ -1,16 +1,14 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using ITQLankaAPI.Models;
+using System;
 
 namespace ITQLankaAPI.Data
 {
     public class DBContext : DbContext
     {
-        //public DBContext(DbContextOptions<DBContext> options) : base(options) { }
-        //public DbSet<Airports> Airports { get; set; }
-        //public DbSet<ApiCredentials> ApiCredentials { get; set; }
-        //protected override void OnModelCreating(ModelBuilder modelBuilder)
-        //{
-        //    base.OnModelCreating(modelBuilder);
-        //}
+        public DBContext(DbContextOptions<DBContext> options) : base(options) { }
+        public DbSet<BookingLimit> Booking_Limits { get; set; }
+        public DbSet<Promotion> Promotions { get; set; }
+        public DbSet<Markup> Markups { get; set; }
     }
 }

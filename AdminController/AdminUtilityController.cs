@@ -170,5 +170,49 @@ namespace ITQLankaAPI.AdminController
             }
         }
 
+        [HttpGet("customer")]
+        public async Task<ActionResult<IEnumerable<Customer>>> GetCustomer()
+        {
+            return await _context.Customers.ToListAsync();
+        }
+
+        [HttpGet("content")]
+        public async Task<ActionResult<IEnumerable<UserPreference>>> GetContent()
+        {
+            return await _context.UserPreferences.ToListAsync();
+        }
+
+        [HttpPut("content/{Id}")]
+        public async Task<IActionResult> UpdateUserContentType(int Id, [FromBody] UserPreference request)
+        {
+            var userPreference = await _context.UserPreferences.FindAsync(Id);
+            if (userPreference == null)
+            {
+                return NotFound();
+            }
+
+            userPreference.ContentType = request.ContentType;
+            userPreference.UpdatedAt = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+            return Ok(userPreference);
+        }
+
+        [HttpPut("contentHx/{Id}")]
+        public async Task<IActionResult> UpdateHxValue(int Id, [FromBody] UserPreference request)
+        {
+            var userPreference = await _context.UserPreferences.FindAsync(Id);
+            if (userPreference == null)
+            {
+                return NotFound();
+            }
+
+            userPreference.Hx = request.Hx;
+            userPreference.UpdatedAt = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+            return Ok(userPreference);
+        }
+
     }
 }

@@ -10,5 +10,8 @@ namespace ITQLankaAPI.Data
         public DbSet<BookingLimit> Booking_Limits { get; set; }
         public DbSet<Promotion> Promotions { get; set; }
         public DbSet<Markup> Markups { get; set; }
+        public DbSet<Customer> Customers { get; set; }
+        public DbSet<UserPreference> UserPreferences { get; set; }
+
     }
 }

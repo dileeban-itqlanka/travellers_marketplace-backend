@@ -43,4 +43,21 @@ namespace ITQLankaAPI.Models
         public DateTime Effective_From { get; set; }
         public DateTime? Effective_To { get; set; }
     }
+
+    public class Customer
+    {
+        public int CustomerID { get; set; }
+        public string CustomerName { get; set; }
+        public string Contact { get; set; }
+        public DateTime? BookingDate { get; set; }
+        public string Email { get; set; }
+    }
+    public class UserPreference
+    {
+        public int Id { get; set; }
+        public string? ContentType { get; set; }  // Nullable string
+        public DateTime UpdatedAt { get; set; }
+        public int? Hx { get; set; }  // Nullable int
+    }
+
 }

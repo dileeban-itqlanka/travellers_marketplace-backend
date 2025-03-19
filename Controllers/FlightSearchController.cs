@@ -9,6 +9,9 @@ using System.Globalization;
 using Microsoft.Extensions.Caching.Distributed;
 using Newtonsoft.Json.Linq;
 using Microsoft.Extensions.Caching.Memory;
+using ITQLankaAPI.Data;
+using Microsoft.EntityFrameworkCore;
+
 
 
 namespace ITQLankaAPI.Controllers
@@ -25,15 +28,17 @@ namespace ITQLankaAPI.Controllers
         List<CatalogProductOffering> sequenceOneOfferings = new List<CatalogProductOffering>();
         List<CatalogProductOffering> sequenceTwoOfferings = new List<CatalogProductOffering>();
         private string IdentifierValue;
+        private readonly DBContext _context;
 
 
 
-        public FlightSearchController(CatalogService catalogService, IHttpClientFactory httpClientFactory, IDistributedCache distributedCache, IMemoryCache cache)
+        public FlightSearchController(CatalogService catalogService, IHttpClientFactory httpClientFactory, IDistributedCache distributedCache, IMemoryCache cache, DBContext context)
         {
             _catalogService = catalogService;
             _httpClientFactory = httpClientFactory;
             _distributedCache = distributedCache;
             _cache = cache;
+            _context = context;
         }
 
         [HttpPost("one-way")]
@@ -54,6 +59,17 @@ namespace ITQLankaAPI.Controllers
 
             string passengerDetails = JsonConvert.SerializeObject(request.Passengers);
             string cacheKey = $"FlightRequest_{request.OnewayDeparture}_{request.OnewayDestination}_{request.OnewayDepartureDate}_{request.OnewayFlexibility}_{request.OnewayDirectFlights}_{passengerDetails}_{request.SelectedClass}_{request.DepartureDate}";
+
+            // Fetch user preference from the database
+            var userPreference = await _context.UserPreferences.FirstOrDefaultAsync();
+
+            if (userPreference == null)
+            {
+                return NotFound("User preferences not found.");
+            }
+
+            // Extract contentType from the user preferences
+            string contentType = userPreference.ContentType;
 
             // Check if the response is already cached
             if (_cache.TryGetValue(cacheKey, out string cachedResponse))
@@ -109,7 +125,7 @@ namespace ITQLankaAPI.Controllers
                             Type = "CatalogProductOfferingsRequestAir",
                             MaxNumberOfUpsellsToReturn = 4,
                             OffersPerPage = 15,
-                            ContentSourceList = new List<string> { "GDS" },
+                            ContentSourceList = new List<string> { contentType }, // Pass contentType here
                             PassengerCriteria = new List<PassengerCriteria>
                             {
                                 new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Adult, PassengerTypeCode = "ADT" },
@@ -155,41 +171,13 @@ namespace ITQLankaAPI.Controllers
                 var response = await client.SendAsync(httpRequestMessage);
                 var responseBody = await response.Content.ReadAsStringAsync();
 
-                //if (response.IsSuccessStatusCode)
-                //{
-                //    var cacheOptions = new MemoryCacheEntryOptions()
-                //        .SetSlidingExpiration(TimeSpan.FromMinutes(10))  
-                //        .SetAbsoluteExpiration(TimeSpan.FromHours(1));  
-                //    _cache.Set(cacheKey, responseBody, cacheOptions);
-                //    Console.WriteLine("Raw JSON Response: " + responseBody);
-
-                //    var searchResults = JsonConvert.DeserializeObject<CatalogProductOfferingsResponseWrapper>(responseBody);
-
-                //    if (searchResults != null)
-                //    {
-                //        ProcessCatalogProductOfferings(searchResults);
-                //        return Ok(new
-                //        {
-                //            SequenceOneOfferings = sequenceOneOfferings,
-                //            SequenceTwoOfferings = sequenceTwoOfferings,
-                //            IdentifierValue
-                //        });
-                //    }
-
-                //    return Ok(responseBody);
-                //}
-                //else
-                //{
-                //    Console.WriteLine("Raw Error Response: " + responseBody);
-                //    return StatusCode((int)response.StatusCode, $"Error from Travelport API: {responseBody}");
-                //}
                 if (response.IsSuccessStatusCode)
                 {
                     var searchResults = JsonConvert.DeserializeObject<CatalogProductOfferingsResponseWrapper>(responseBody);
 
                     if (searchResults != null)
                     {
-                        ProcessCatalogProductOfferings(searchResults);
+                        ProcessCatalogProductOfferings(searchResults, contentType);
 
                         var processedResponse = new
                         {
@@ -221,8 +209,9 @@ namespace ITQLankaAPI.Controllers
             }
         }
 
-        public void ProcessCatalogProductOfferings(CatalogProductOfferingsResponseWrapper Results)
+        public void ProcessCatalogProductOfferings(CatalogProductOfferingsResponseWrapper Results, string contentType)
         {
+            // Extract contentType from the user preferences
             var searchResults = Results.Response;
 
             if (searchResults?.Result?.Type == "Result")
@@ -238,27 +227,29 @@ namespace ITQLankaAPI.Controllers
                 var carriers = new List<string>();
                 foreach (var catalogProductOffering in catalogProductOfferings)
                 {
+
                     var productBrandOptions = catalogProductOffering.ProductBrandOptions;
-                    foreach (var option in productBrandOptions)
-                    {
-                        if (option.FlightRefs != null && option.FlightRefs.Count > 0)
+                    if(contentType == "GDS") {
+                        foreach (var option in productBrandOptions)
                         {
-                            var referenceListFlight = searchResults.ReferenceList?.FirstOrDefault()?.Flight ?? new List<FlightDetail>();
-                            option.FlightRefsDetails = option.FlightRefs
-                              .Select(refId => referenceListFlight.FirstOrDefault(flight => flight.Id == refId))
-                              .Where(flight => flight != null)
-                              .ToList();
-                            foreach (var flight in option.FlightRefsDetails)
+                            if (option.FlightRefs != null && option.FlightRefs.Count > 0)
                             {
-                                var carrierName = flight.OperatingCarrierName ?? flight.Carrier ?? "Unknown Carrier";
-                                if (!carriers.Contains(carrierName))
+                                var referenceListFlight = searchResults.ReferenceList?.FirstOrDefault()?.Flight ?? new List<FlightDetail>();
+                                option.FlightRefsDetails = option.FlightRefs
+                                  .Select(refId => referenceListFlight.FirstOrDefault(flight => flight.Id == refId))
+                                  .Where(flight => flight != null)
+                                  .ToList();
+                                foreach (var flight in option.FlightRefsDetails)
                                 {
-                                    carriers.Add(carrierName);
+                                    var carrierName = flight.OperatingCarrierName ?? flight.Carrier ?? "Unknown Carrier";
+                                    if (!carriers.Contains(carrierName))
+                                    {
+                                        carriers.Add(carrierName);
+                                    }
                                 }
                             }
                         }
                     }
-
                     var productBrandOfferings = catalogProductOffering.ProductBrandOptions;
 
                     foreach (var brandOffering in productBrandOfferings)
@@ -334,6 +325,16 @@ namespace ITQLankaAPI.Controllers
             string passengerDetails = JsonConvert.SerializeObject(request.Passengers);
             string cacheKey = $"FlightRequest_{request.ReturnDeparture}_{request.ReturnDestination}_{request.ReturnDepartureDate}_{request.ReturnReturnDate}{request.ReturnFlexibility}_{request.ReturnDirectFlights}_{passengerDetails}_{request.SelectedClass}_{request.DepartureDate}_{request.ReturnDate}";
 
+            var userPreference = await _context.UserPreferences.FirstOrDefaultAsync();
+
+            if (userPreference == null)
+            {
+                return NotFound("User preferences not found.");
+            }
+
+            // Extract contentType from the user preferences
+            string contentType = userPreference.ContentType;
+
             if (_cache.TryGetValue(cacheKey, out string cachedResponse))
             {
                 return Ok(cachedResponse);
@@ -384,7 +385,7 @@ namespace ITQLankaAPI.Controllers
                             Type = "CatalogProductOfferingsRequestAir",
                             MaxNumberOfUpsellsToReturn = 4,
                             OffersPerPage = 15,
-                            ContentSourceList = new List<string> { "GDS" },
+                            ContentSourceList = new List<string> { contentType },
                             PassengerCriteria = new List<PassengerCriteria>
                             {
                                 new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Adult, PassengerTypeCode = "ADT" },
@@ -438,42 +439,13 @@ namespace ITQLankaAPI.Controllers
                 var response = await client.SendAsync(httpRequestMessage);
                 var responseBody = await response.Content.ReadAsStringAsync();
 
-                //if (response.IsSuccessStatusCode)
-                //{
-                //    var cacheOptions = new MemoryCacheEntryOptions()
-                //        .SetSlidingExpiration(TimeSpan.FromMinutes(10))
-                //        .SetAbsoluteExpiration(TimeSpan.FromHours(1));
-                //    _cache.Set(cacheKey, responseBody, cacheOptions);
-                //    Console.WriteLine("Raw JSON Response: " + responseBody);
-
-                //    var searchResults = JsonConvert.DeserializeObject<CatalogProductOfferingsResponseWrapper>(responseBody);
-
-                //    if (searchResults != null)
-                //    {
-                //        ProcessCatalogProductOfferings(searchResults);
-                //        return Ok(new
-                //        {
-                //            SequenceOneOfferings = sequenceOneOfferings,
-                //            SequenceTwoOfferings = sequenceTwoOfferings,
-                //            IdentifierValue
-                //        });
-                //    }
-
-                //    return Ok(responseBody);
-                //}
-                //else
-                //{
-                //    Console.WriteLine("Raw Error Response: " + responseBody);
-                //    return StatusCode((int)response.StatusCode, $"Error from Travelport API: {responseBody}");
-                //}
-
                 if (response.IsSuccessStatusCode)
                 {
                     var searchResults = JsonConvert.DeserializeObject<CatalogProductOfferingsResponseWrapper>(responseBody);
 
                     if (searchResults != null)
                     {
-                        ProcessCatalogProductOfferings(searchResults);
+                        ProcessCatalogProductOfferings(searchResults, contentType);
 
                         var processedResponse = new
                         {

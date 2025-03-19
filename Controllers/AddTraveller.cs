@@ -1,4 +1,5 @@
-﻿using ITQLankaAPI.Models;
+﻿using ITQLankaAPI.Data;
+using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Net.Http;
@@ -12,10 +13,12 @@ namespace ITQLankaAPI.Controllers
     public class AddTraveller : Controller
     {
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly DBContext _context;
 
-        public AddTraveller(IHttpClientFactory httpClientFactory)
+        public AddTraveller(IHttpClientFactory httpClientFactory, DBContext context)
         {
             _httpClientFactory = httpClientFactory;
+            _context = context;
         }
 
         [HttpPost("add-traveler")]
@@ -118,6 +121,24 @@ namespace ITQLankaAPI.Controllers
                     if (response.IsSuccessStatusCode)
                     {
                         responses.Add(responseBody);
+
+                        try
+                        {
+                            var customer = new Customer
+                            {
+                                CustomerName = traveler.Given +" "+ traveler.Surname,
+                                Contact = traveler.CountryAccessCode + traveler.PhoneNumber,
+                                BookingDate = DateTime.UtcNow,
+                                Email = traveler.Email
+                            };
+
+                            _context.Customers.Add(customer);
+                            await _context.SaveChangesAsync();
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.WriteLine($"Error adding customer: {ex.Message}");
+                        }
                     }
                     else
                     {
@@ -125,6 +146,7 @@ namespace ITQLankaAPI.Controllers
                         Console.WriteLine("Raw Error Response: " + responseBody);
                         return StatusCode((int)response.StatusCode, $"Error from Travelport API: {responseBody}");
                     }
+
                 }
 
                 // **STEP 2: Fetch the reservation after adding traveler(s)**

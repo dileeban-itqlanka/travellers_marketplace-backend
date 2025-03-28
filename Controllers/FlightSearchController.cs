@@ -72,10 +72,12 @@ namespace ITQLankaAPI.Controllers
             string contentType = userPreference.ContentType;
 
             // Check if the response is already cached
-            if (_cache.TryGetValue(cacheKey, out string cachedResponse))
+
+            if (_cache.TryGetValue(cacheKey, out var cachedResponse))  // ✅ No type mismatch
             {
-                return Ok(cachedResponse); // Return the cached response
+                return Ok(cachedResponse);
             }
+
 
             try
             {
@@ -229,7 +231,8 @@ namespace ITQLankaAPI.Controllers
                 {
 
                     var productBrandOptions = catalogProductOffering.ProductBrandOptions;
-                    if(contentType == "GDS") {
+                    if (contentType == "GDS")
+                    {
                         foreach (var option in productBrandOptions)
                         {
                             if (option.FlightRefs != null && option.FlightRefs.Count > 0)
@@ -245,6 +248,49 @@ namespace ITQLankaAPI.Controllers
                                     if (!carriers.Contains(carrierName))
                                     {
                                         carriers.Add(carrierName);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    else if (contentType == "NDC")
+                    {
+                        // Loop through ProductBrandOptions
+                        foreach (var option in productBrandOptions)
+                        {
+                            var productReff = option.ProductBrandOffering ?? new List<ProductBrandOffering>();
+
+                            foreach (var brandOffering in productReff)
+                            {
+                                if (brandOffering.Product != null)
+                                {
+                                    foreach (var product in brandOffering.Product)
+                                    {
+                                        //var matchedProduct = referenceProductList.FirstOrDefault(prod => prod.Id == product.productRef);
+                                        //productId.ProductRef = matchedProduct?.Id;
+
+                                        //// Now, check the FlightSegment
+                                        //if (product.FlightSegment != null)
+                                        //{
+                                        //    foreach (var segment in product.FlightSegment)
+                                        //    {
+                                        //        string flightRef = segment.Flight?.FlightRef;
+                                        //        if (!string.IsNullOrEmpty(flightRef))
+                                        //        {
+                                        //            Console.WriteLine($"FlightRef: {flightRef}");
+
+                                        //            // Find matching flight details
+                                        //            var matchedFlight = flightList.FirstOrDefault(f => f.Id == flightRef);
+                                        //            if (matchedFlight != null)
+                                        //            {
+                                        //                Console.WriteLine($"Flight Number: {matchedFlight.Number}");
+                                        //                Console.WriteLine($"Carrier: {matchedFlight.Carrier}");
+                                        //                Console.WriteLine($"Departure: {matchedFlight.Departure.Location} at {matchedFlight.Departure.Time}");
+                                        //                Console.WriteLine($"Arrival: {matchedFlight.Arrival.Location} at {matchedFlight.Arrival.Time}");
+                                        //            }
+                                        //        }
+                                        //    }
+                                        //}
                                     }
                                 }
                             }
@@ -335,7 +381,7 @@ namespace ITQLankaAPI.Controllers
             // Extract contentType from the user preferences
             string contentType = userPreference.ContentType;
 
-            if (_cache.TryGetValue(cacheKey, out string cachedResponse))
+            if (_cache.TryGetValue(cacheKey, out var cachedResponse))  // ✅ No type mismatch
             {
                 return Ok(cachedResponse);
             }

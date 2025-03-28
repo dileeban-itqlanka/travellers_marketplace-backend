@@ -58,17 +58,14 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-
+app.UseSwagger();
+app.UseSwaggerUI();
 app.UseHttpsRedirection();
 
 // Apply the CORS policy globally
 //app.UseCors("AllowSpecificOrigin");
 app.UseCors("AllowAll");
-app.UseStaticFiles(new StaticFileOptions
-{
-    FileProvider = new PhysicalFileProvider(Path.Combine(Directory.GetCurrentDirectory(), "Airline-Logos")),
-    RequestPath = "/Airline-Logos"
-}); app.UseAuthorization();
+app.UseAuthorization();
 
 app.MapControllers();
 

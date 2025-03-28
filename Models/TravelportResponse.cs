@@ -251,7 +251,7 @@ namespace ITQLankaAPI.Models
         public string Code { get; set; }
         public string Id { get; set; }
         public Identifier Identifier { get; set; }
-        public List<BrandAttribute> BrandAttributes { get; set; }
+        public List<BrandAttribute> BrandAttribute { get; set; }
         public List<string> ImageURL { get; set; }
     }
 

@@ -12,6 +12,7 @@ namespace ITQLankaAPI.Data
         public DbSet<Markup> Markups { get; set; }
         public DbSet<Customer> Customers { get; set; }
         public DbSet<UserPreference> UserPreferences { get; set; }
+        public DbSet<User> Users { get; set; }
 
     }
 }

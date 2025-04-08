@@ -2,7 +2,9 @@
 using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
+using System.Net;
 using System.Net.Http;
+using System.Net.Mail;
 using System.Text;
 
 namespace ITQLankaAPI.Controllers
@@ -165,6 +167,30 @@ namespace ITQLankaAPI.Controllers
                     return StatusCode((int)reservationResponse.StatusCode, $"Error fetching reservation: {reservationBody}");
                 }
 
+                var emailRequest = new EmailRequestModel
+                {
+                    Email = "shafwan.anwer@gmail.com", // Make sure reservationBody contains the correct email
+                    PassengerName = "AMM SHAFWAN",
+                    PNR = "GYR235",
+                    Departure = "CMB",
+                    Arrival = "DXB",
+                    DepartureDate = "2025-04-04",
+                    DepartureTime = "18:50",
+                    Airline = "UL",
+                    Cabin = "Economy"
+                };
+
+                // Call SendEmail and handle the response
+                var emailResult = await SendEmail(emailRequest);
+                var adminemailResult = await SendAdminNotification(emailRequest);
+
+                // Check if the email sending failed but still proceed with booking
+                if (emailResult is ObjectResult result && result.StatusCode == 500)
+                {
+                    // Log the error instead of returning it
+                    Console.WriteLine($"Email failed: {result.Value}");
+                }
+
                 // **Return all responses (traveler + reservation)**
                 return Ok(new { Travelers = responses, Reservation = reservationBody });
             }
@@ -173,5 +199,162 @@ namespace ITQLankaAPI.Controllers
                 return StatusCode(500, $"An error occurred: {ex.Message}");
             }
         }
+
+        [HttpPost("send-email")]
+        public async Task<IActionResult> SendEmail([FromBody] EmailRequestModel request)
+        {
+            try
+            {
+                var smtpClient = new SmtpClient("smtp.office365.com")
+                {
+                    Port = 587,
+                    Credentials = new NetworkCredential("shafwan.anwer@galileo.lk", "MAR@202425"),
+                    EnableSsl = true, // Required for Outlook
+                };
+
+                var mailMessage = new MailMessage
+                {
+                    From = new MailAddress("shafwan.anwer@galileo.lk", "Galileo Flight Booking"),
+                    Subject = "Your Flight Booking Confirmation",
+                    IsBodyHtml = true, // Enable HTML formatting
+                };
+
+                // Dynamically create email body using input
+                string emailBody = $@"
+                <html>
+                <head>
+                    <style>
+                        body {{ font-family: Arial, sans-serif; color: #333; }}
+                        .container {{ padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #f9f9f9; }}
+                        h2 {{ color: #2c3e50; }}
+                        .details {{ margin-top: 10px; }}
+                        .footer {{ margin-top: 20px; font-size: 12px; color: #777; }}
+                    </style>
+                </head>
+                <body>
+                    <div class='container'>
+                        <h2>Flight Booking Confirmation</h2>
+                        <p>Dear <b>{request.PassengerName}</b>,</p>
+                        <p>We are pleased to confirm your flight booking with the details below:</p>
+
+                        <div class='details'>
+                            <p><b>Passenger Name:</b> {request.PassengerName}</p>
+                            <p><b>Booking Reference (PNR):</b> {request.PNR}</p>
+                            <p><b>Flight:</b> {request.Departure} ✈ {request.Arrival}</p>
+                            <p><b>Departure Date:</b> {request.DepartureDate}</p>
+                            <p><b>Departure Time:</b> {request.DepartureTime}</p>
+                            <p><b>Airline:</b> {request.Airline}</p>
+                            <p><b>Cabin:</b> {request.Cabin}</p>
+                        </div>
+
+                        <p>Thank you for choosing Galileo Flights. We wish you a pleasant journey!</p>
+
+                        <div class='footer'>
+                            <p><b>Galileo Flight Booking</b><br>
+                            📍 123 Travel Street, Colombo, Sri Lanka<br>
+                            📧 support@galileo.lk | 📞 +94 77 123 4567</p>
+                        </div>
+                    </div>
+                </body>
+                </html>";
+
+                mailMessage.Body = emailBody;
+                mailMessage.To.Add(request.Email);
+
+                await smtpClient.SendMailAsync(mailMessage);
+
+                return Ok(new { success = true, message = "Flight booking email sent successfully." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = "Failed to send email.", error = ex.Message });
+            }
+        }
+
+        [HttpPost("send-admin-notification")]
+        public async Task<IActionResult> SendAdminNotification([FromBody] EmailRequestModel request)
+        {
+            try
+            {
+                var smtpClient = new SmtpClient("smtp.office365.com")
+                {
+                    Port = 587,
+                    Credentials = new NetworkCredential("shafwan.anwer@galileo.lk", "MAR@202425"),
+                    EnableSsl = true, // Required for Outlook
+                };
+
+                var mailMessage = new MailMessage
+                {
+                    From = new MailAddress("shafwan.anwer@galileo.lk", "Galileo Flight Booking"),
+                    Subject = "New Flight Booking Notification",
+                    IsBodyHtml = true, // Enable HTML formatting
+                };
+
+                // Dynamically create email body for the admin notification
+                string emailBody = $@"
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; color: #333; }}
+                .container {{ padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #f9f9f9; }}
+                h2 {{ color: #2c3e50; }}
+                .details {{ margin-top: 10px; }}
+                .footer {{ margin-top: 20px; font-size: 12px; color: #777; }}
+            </style>
+        </head>
+        <body>
+            <div class='container'>
+                <h2>New Flight Booking Notification</h2>
+                <p>A new flight booking has been confirmed with the following details:</p>
+
+                <div class='details'>
+                    <p><b>Passenger Name:</b> {request.PassengerName}</p>
+                    <p><b>Booking Reference (PNR):</b> {request.PNR}</p>
+                    <p><b>Flight:</b> {request.Departure} ✈ {request.Arrival}</p>
+                    <p><b>Departure Date:</b> {request.DepartureDate}</p>
+                    <p><b>Departure Time:</b> {request.DepartureTime}</p>
+                    <p><b>Airline:</b> {request.Airline}</p>
+                    <p><b>Cabin:</b> {request.Cabin}</p>
+                    <p><b>Passenger Email:</b> {request.Email}</p>
+                </div>
+
+                <p>Please review the booking and take the necessary actions.</p>
+
+                <div class='footer'>
+                    <p><b>Galileo Flight Booking</b><br>
+                    📍 123 Travel Street, Colombo, Sri Lanka<br>
+                    📧 support@galileo.lk | 📞 +94 77 123 4567</p>
+                </div>
+            </div>
+        </body>
+        </html>";
+
+                mailMessage.Body = emailBody;
+                mailMessage.To.Add("admin@galileo.lk"); // Admin's email address
+
+                await smtpClient.SendMailAsync(mailMessage);
+
+                return Ok(new { success = true, message = "Admin notification email sent successfully." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = "Failed to send admin notification email.", error = ex.Message });
+            }
+        }
+
+
+    }
+
+    public class EmailRequestModel
+    {
+        public string Email { get; set; }
+        public string PassengerName { get; set; }
+        public string PNR { get; set; }
+        public string Departure { get; set; }
+        public string Arrival { get; set; }
+        public string DepartureDate { get; set; }
+        public string DepartureTime { get; set; }
+        public string Airline { get; set; }
+        public string Cabin { get; set; }
     }
 }

@@ -2,8 +2,13 @@
 using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace ITQLankaAPI.AdminController
@@ -14,11 +19,14 @@ namespace ITQLankaAPI.AdminController
     {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly DBContext _context;
+        private readonly IConfiguration _config;
 
-        public AdminUtilityController(IHttpClientFactory httpClientFactory, DBContext context)
+
+        public AdminUtilityController(IHttpClientFactory httpClientFactory, DBContext context, IConfiguration config)
         {
             _httpClientFactory = httpClientFactory;
             _context = context;
+            _config = config;
         }
 
         [HttpGet("limits")]
@@ -213,6 +221,112 @@ namespace ITQLankaAPI.AdminController
             await _context.SaveChangesAsync();
             return Ok(userPreference);
         }
+
+        public static class PasswordHelper
+        {
+            public static string HashPassword(string password, string salt)
+            {
+                using var sha256 = SHA256.Create();
+                var combined = Encoding.UTF8.GetBytes(password + salt);  // Concatenate password and salt
+                var hash = sha256.ComputeHash(combined);  // Hash the combined string
+                return BitConverter.ToString(hash).Replace("-", "").ToLower();  // Convert hash to hexadecimal string
+            }
+
+            // Method to generate a new salt
+            public static string GenerateSalt()
+            {
+                return Guid.NewGuid().ToString(); // Generates a random salt (UUID)
+            }
+        }
+
+        [HttpPost("signup")]
+        public async Task<IActionResult> Signup([FromBody] SignupRequest request)
+        {
+            // Check if the user already exists in the database
+            var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+
+            if (existingUser != null)
+                return BadRequest(new { message = "Email is already taken" });
+
+            // Generate a salt for the password
+            var salt = PasswordHelper.GenerateSalt();
+
+            // Hash the password with the generated salt
+            var hashedPassword = PasswordHelper.HashPassword(request.Password, salt);
+
+            // Create a new user object
+            var newUser = new User
+            {
+                Username = request.Username,
+                Email = request.Email,
+                PasswordHash = hashedPassword,
+                Salt = salt,
+                Role = request.Role ?? "User", // Default role to 'User' if not provided
+                CreatedAt = DateTime.UtcNow
+            };
+
+            // Insert the new user into the database
+            _context.Users.Add(newUser);
+            await _context.SaveChangesAsync();
+
+            return Ok(new { message = "User registered successfully" });
+        }
+
+
+
+        [HttpPost("login")]
+        public async Task<IActionResult> Login([FromBody] LoginRequest request)
+        {
+            // Retrieve the user from the database
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
+
+            // Check if the user exists
+            if (user == null)
+                return Unauthorized(new { message = "Invalid email or password" });
+
+            // Hash the entered password with the stored salt
+            var hashedInput = PasswordHelper.HashPassword(request.Password, user.Salt);
+
+            // Compare the hashed input password with the stored password hash
+            if (hashedInput != user.PasswordHash)
+                return Unauthorized(new { message = "Invalid email or password" });
+
+            // Generate the JWT token if the password is correct
+            var token = GenerateJwtToken(user);
+
+            return Ok(new LoginResponse
+            {
+                Token = token,
+                Username = user.Username,
+                Role = user.Role
+            });
+        }
+
+
+
+        private string GenerateJwtToken(User user)
+        {
+            var claims = new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.UserID.ToString()),
+                new Claim(ClaimTypes.Email, user.Email),
+                new Claim(ClaimTypes.Role, user.Role)
+            };
+
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]));
+            var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+            var token = new JwtSecurityToken(
+                issuer: _config["Jwt:Issuer"],
+                audience: _config["Jwt:Audience"],
+                claims: claims,
+                expires: DateTime.UtcNow.AddHours(1),
+                signingCredentials: creds
+            );
+
+            return new JwtSecurityTokenHandler().WriteToken(token);
+        }
+
 
     }
 }

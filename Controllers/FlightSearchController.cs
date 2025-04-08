@@ -125,8 +125,8 @@ namespace ITQLankaAPI.Controllers
                         CatalogProductOfferingsRequest = new CatalogProductOfferingsRequest
                         {
                             Type = "CatalogProductOfferingsRequestAir",
-                            MaxNumberOfUpsellsToReturn = 4,
-                            OffersPerPage = 15,
+                            MaxNumberOfUpsellsToReturn = 0,
+                            OffersPerPage = 100,
                             ContentSourceList = new List<string> { contentType }, // Pass contentType here
                             PassengerCriteria = new List<PassengerCriteria>
                             {
@@ -429,8 +429,8 @@ namespace ITQLankaAPI.Controllers
                         CatalogProductOfferingsRequest = new CatalogProductOfferingsRequest
                         {
                             Type = "CatalogProductOfferingsRequestAir",
-                            MaxNumberOfUpsellsToReturn = 4,
-                            OffersPerPage = 15,
+                            MaxNumberOfUpsellsToReturn = 0,
+                            OffersPerPage = 100,
                             ContentSourceList = new List<string> { contentType },
                             PassengerCriteria = new List<PassengerCriteria>
                             {

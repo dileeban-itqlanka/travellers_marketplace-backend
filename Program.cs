@@ -2,7 +2,9 @@ using ITQLankaAPI.Data;
 using ITQLankaAPI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.IdentityModel.Tokens;
 using System;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,21 +14,6 @@ builder.Services.AddDbContext<DBContext>(options =>
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
-
-
-//builder.Services.AddDbContext<ITQLankaAPI.Data.DBContext>(options =>
-//    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
-// Enable CORS policy to allow specific origins
-//builder.Services.AddCors(options =>
-//{
-//    options.AddPolicy("AllowSpecificOrigin",
-//        builder =>
-//        {
-//            builder.WithOrigins("http://localhost:4200") // Replace with the Angular app's URL
-//                   .AllowAnyHeader()
-//                   .AllowAnyMethod();
-//        });
-//});
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll",
@@ -37,7 +24,24 @@ builder.Services.AddCors(options =>
                    .AllowAnyMethod(); // Allows any HTTP method (GET, POST, etc.)
         });
 });
+builder.Services.AddAuthentication("Bearer")
+    .AddJwtBearer("Bearer", options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+            ValidAudience = builder.Configuration["Jwt:Audience"],
+            IssuerSigningKey = new SymmetricSecurityKey(
+                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"])
+            )
+        };
+    });
 
+builder.Services.AddAuthorization();
 
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
@@ -66,7 +70,7 @@ app.UseHttpsRedirection();
 //app.UseCors("AllowSpecificOrigin");
 app.UseCors("AllowAll");
 app.UseAuthorization();
-
+app.UseAuthentication();
 app.MapControllers();
 
 app.Run();

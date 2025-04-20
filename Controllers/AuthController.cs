@@ -85,10 +85,10 @@ namespace ITQLankaAPI.Controllers
             var requestData = new Dictionary<string, string>
             {
                 { "grant_type", "password" },
-                { "client_id", "pp-kH0ohIzwAvbNKDZlV0JraPKQCKB8csxuJDVFy3ND" },
-                { "client_secret", "2656af14b365ae2ae20d45aa820bd54814dcd84b23b42a987280b662ce6a0953" }, // Ensure string
-                { "username", "TP22497906" },
-                { "password", "XgxNZ9Fm" } // Ensure string
+                { "client_id", "travelportAPI-3aE4IEx0DDM51dltT45Ab15f" },
+                { "client_secret", "e80c89f8cd9fba2fbd9629091f5f403e1e6162e8" }, // Ensure string
+                { "username", "TP80632436" },
+                { "password", "aek7gNOb" } // Ensure string
             };
 
             var formContent = new FormUrlEncodedContent(requestData);

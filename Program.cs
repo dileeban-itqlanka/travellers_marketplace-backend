@@ -65,6 +65,7 @@ if (app.Environment.IsDevelopment())
 app.UseSwagger();
 app.UseSwaggerUI();
 app.UseHttpsRedirection();
+app.UseStaticFiles();
 
 // Apply the CORS policy globally
 //app.UseCors("AllowSpecificOrigin");

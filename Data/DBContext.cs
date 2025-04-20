@@ -13,6 +13,6 @@ namespace ITQLankaAPI.Data
         public DbSet<Customer> Customers { get; set; }
         public DbSet<UserPreference> UserPreferences { get; set; }
         public DbSet<User> Users { get; set; }
-
+        public DbSet<BlogPost> Blogs { get; set; }
     }
 }

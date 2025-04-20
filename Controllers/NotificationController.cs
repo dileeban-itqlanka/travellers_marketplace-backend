@@ -12,10 +12,7 @@ namespace ITQLankaAPI.Controllers
     public class NotificationController : ControllerBase
     {
 
-        
-
-
-
+     
         [HttpPost("send-sms")]
         public IActionResult SendSms([FromBody] SmsRequest smsRequest)
         {

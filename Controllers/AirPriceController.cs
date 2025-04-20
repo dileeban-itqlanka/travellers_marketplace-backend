@@ -37,31 +37,29 @@ namespace ITQLankaAPI.Controllers
 
             try
             {
-
-
                 var catalogProductOfferingSelection = new List<AirPrice.CatalogProductOfferingSelection>
-{
-    new AirPrice.CatalogProductOfferingSelection
-    {
-        CatalogProductOfferingIdentifier = new AirPrice.CatalogProductOfferingIdentifier
-        {
-            Identifier = new AirPrice.Identifier
-            {
-                Value = request.DepartureId
-            }
-        },
-        ProductIdentifiers = new List<AirPrice.ProductIdentifier>
-        {
-            new AirPrice.ProductIdentifier
-            {
-                Identifier = new AirPrice.Identifier
                 {
-                    Value = request.DeparturePid
-                }
-            }
-        }
-    }
-};
+                    new AirPrice.CatalogProductOfferingSelection
+                    {
+                        CatalogProductOfferingIdentifier = new AirPrice.CatalogProductOfferingIdentifier
+                        {
+                            Identifier = new AirPrice.Identifier
+                            {
+                                Value = request.DepartureId
+                            }
+                        },
+                        ProductIdentifiers = new List<AirPrice.ProductIdentifier>
+                        {
+                            new AirPrice.ProductIdentifier
+                            {
+                                Identifier = new AirPrice.Identifier
+                                {
+                                    Value = request.DeparturePid
+                                }
+                            }
+                        }
+                    }
+                };
 
                 // Add return segment if return data is available
                 if (!string.IsNullOrEmpty(request.ReturnId) && !string.IsNullOrEmpty(request.ReturnPid))
@@ -76,15 +74,15 @@ namespace ITQLankaAPI.Controllers
                             }
                         },
                         ProductIdentifiers = new List<AirPrice.ProductIdentifier>
-        {
-            new AirPrice.ProductIdentifier
-            {
-                Identifier = new AirPrice.Identifier
-                {
-                    Value = request.ReturnPid
-                }
-            }
-        }
+                        {
+                            new AirPrice.ProductIdentifier
+                            {
+                                Identifier = new AirPrice.Identifier
+                                {
+                                    Value = request.ReturnPid
+                                }
+                            }
+                        }
                     });
                 }
 
@@ -121,7 +119,7 @@ namespace ITQLankaAPI.Controllers
                 };
                 httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authorizationHeader.Replace("Bearer ", ""));
                 httpRequestMessage.Headers.Add("Accept", "application/json");
-                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
                 httpRequestMessage.Headers.Add("taxBreakDown", "true");
 
                 var response = await client.SendAsync(httpRequestMessage);

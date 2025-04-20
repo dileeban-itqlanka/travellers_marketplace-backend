@@ -21,6 +21,7 @@ namespace ITQLankaAPI.Models
         public string CountryAccessCode { get; set; }
         public string DocNumber { get; set; }
         public string DocType { get; set; }
+        public string Role { get; set; }
         public DateTime ExpireDate { get; set; }
         public DateTime MinDate { get; set; }
         public DateTime MaxDate { get; set; }
@@ -77,6 +78,11 @@ namespace ITQLankaAPI.Models
         [JsonProperty("phoneNumber")]
         public string PhoneNumber { get; set; }
 
+        [JsonProperty("id")]
+        public string Id { get; set; }
+
+        [JsonProperty("role")]
+        public string Role { get; set; } 
     }
 
     public class EmailDetail

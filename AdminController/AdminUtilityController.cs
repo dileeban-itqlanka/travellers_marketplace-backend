@@ -35,6 +35,12 @@ namespace ITQLankaAPI.AdminController
             return await _context.Booking_Limits.ToListAsync();
         }
 
+        //[HttpGet("booking")]
+        //public async Task<ActionResult<IEnumerable<BookingLimit>>> GetBookings()
+        //{
+        //    return await _context.Bookings.ToListAsync();
+        //}
+
         [HttpDelete("limits/{id}")]
         public async Task<IActionResult> DeleteLimit(int id)
         {

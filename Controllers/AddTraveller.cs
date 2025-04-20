@@ -1,9 +1,12 @@
-﻿using ITQLankaAPI.Data;
+﻿using Azure;
+using Azure.Core;
+using ITQLankaAPI.Data;
 using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Mail;
 using System.Text;
 
@@ -72,6 +75,7 @@ namespace ITQLankaAPI.Controllers
                                     {
                                         CountryAccessCode = traveler.CountryAccessCode,
                                         PhoneNumber = traveler.PhoneNumber,
+                                        Role = traveler.Role
                                     }
                                 },
                                                     Email = new List<EmailDetail>
@@ -111,7 +115,7 @@ namespace ITQLankaAPI.Controllers
                     // Set headers for the API request
                     httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
                     httpRequestMessage.Headers.Add("Accept", "application/json");
-                    httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+                    httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
                     httpRequestMessage.Headers.Add("taxBreakDown", "true");
 
                     //function to add to aray 
@@ -150,55 +154,142 @@ namespace ITQLankaAPI.Controllers
                     }
 
                 }
+                //var reservationBody = await MakeReservation(workbenchId, token);
 
-                // **STEP 2: Fetch the reservation after adding traveler(s)**
-                var reservationUrl = $"https://api.pp.travelport.com/11/air/book/reservation/reservations/{workbenchId}";
-                var reservationRequest = new HttpRequestMessage(HttpMethod.Get, reservationUrl);
-                reservationRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
-                reservationRequest.Headers.Add("Accept", "application/json");
-                reservationRequest.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
-                reservationRequest.Headers.Add("taxBreakDown", "true");
+                return Ok(responses);
 
-                var reservationResponse = await client.SendAsync(reservationRequest);
-                var reservationBody = await reservationResponse.Content.ReadAsStringAsync();
-
-                if (!reservationResponse.IsSuccessStatusCode)
-                {
-                    return StatusCode((int)reservationResponse.StatusCode, $"Error fetching reservation: {reservationBody}");
-                }
-
-                var emailRequest = new EmailRequestModel
-                {
-                    Email = "shafwan.anwer@gmail.com", // Make sure reservationBody contains the correct email
-                    PassengerName = "AMM SHAFWAN",
-                    PNR = "GYR235",
-                    Departure = "CMB",
-                    Arrival = "DXB",
-                    DepartureDate = "2025-04-04",
-                    DepartureTime = "18:50",
-                    Airline = "UL",
-                    Cabin = "Economy"
-                };
+                //var emailRequest = new EmailRequestModel
+                //{
+                //    Email = "shafwan.anwer@gmail.com", // Make sure reservationBody contains the correct email
+                //    PassengerName = "AMM SHAFWAN",
+                //    PNR = "GYR235",
+                //    Departure = "CMB",
+                //    Arrival = "DXB",
+                //    DepartureDate = "2025-04-04",
+                //    DepartureTime = "18:50",
+                //    Airline = "UL",
+                //    Cabin = "Economy"
+                //};
 
                 // Call SendEmail and handle the response
-                var emailResult = await SendEmail(emailRequest);
-                var adminemailResult = await SendAdminNotification(emailRequest);
+                //var emailResult = await SendEmail(emailRequest);
+                //var adminemailResult = await SendAdminNotification(emailRequest);
 
-                // Check if the email sending failed but still proceed with booking
-                if (emailResult is ObjectResult result && result.StatusCode == 500)
-                {
-                    // Log the error instead of returning it
-                    Console.WriteLine($"Email failed: {result.Value}");
-                }
+                //// Check if the email sending failed but still proceed with booking
+                //if (emailResult is ObjectResult result && result.StatusCode == 500)
+                //{
+                //    // Log the error instead of returning it
+                //    Console.WriteLine($"Email failed: {result.Value}");
+                //}
 
                 // **Return all responses (traveler + reservation)**
-                return Ok(new { Travelers = responses, Reservation = reservationBody });
             }
             catch (Exception ex)
             {
                 return StatusCode(500, $"An error occurred: {ex.Message}");
             }
         }
+
+        [HttpPost("commit")]
+        public async Task<IActionResult> Commit([FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "WorkbenchId")] string workbenchId)
+        {
+
+            if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
+            {
+                return BadRequest("Invalid or missing Authorization header.");
+            }
+
+            if (string.IsNullOrEmpty(workbenchId))
+            {
+                return BadRequest("Missing WorkbenchId header.");
+            }
+            var token = authorizationHeader.Replace("Bearer ", string.Empty);
+
+            var client = _httpClientFactory.CreateClient();
+
+            var requestUrl = $"https://api.pp.travelport.com/11/air/book/reservation/reservations/{workbenchId}";
+
+            var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, requestUrl);
+
+            // Headers
+            httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+            httpRequestMessage.Headers.Add("Content-Version", "11"); // ✅ Add this
+
+
+            // Optional content - Uncomment and modify if required
+            httpRequestMessage.Content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
+
+            try
+            {
+                // --- Print Request ---
+                Console.WriteLine("Request:");
+                Console.WriteLine($"{httpRequestMessage.Method} {httpRequestMessage.RequestUri}");
+
+                // Request Headers
+                Console.WriteLine("Request Headers:");
+                foreach (var header in httpRequestMessage.Headers)
+                {
+                    Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
+                }
+
+                // Request Content & Content Headers
+                if (httpRequestMessage.Content != null)
+                {
+                    foreach (var header in httpRequestMessage.Content.Headers)
+                    {
+                        Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
+                    }
+
+                    var requestBody = await httpRequestMessage.Content.ReadAsStringAsync();
+                    Console.WriteLine("Request Body:");
+                    Console.WriteLine(requestBody);
+                }
+
+                // --- Send & Get Response ---
+                var response = await client.SendAsync(httpRequestMessage);
+                var responseBody = await response.Content.ReadAsStringAsync();
+
+                // --- Print Response ---
+                Console.WriteLine("\nResponse:");
+                Console.WriteLine($"Status Code: {response.StatusCode}");
+
+                // Response Headers
+                Console.WriteLine("Response Headers:");
+                foreach (var header in response.Headers)
+                {
+                    Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
+                }
+
+                // Response Content Headers
+                if (response.Content != null)
+                {
+                    foreach (var header in response.Content.Headers)
+                    {
+                        Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
+                    }
+                }
+
+                // Response Body
+                Console.WriteLine("Response Body:");
+                Console.WriteLine(responseBody);
+
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return StatusCode((int)response.StatusCode, $"Error making reservation: {responseBody}");
+                }
+
+                return Ok(responseBody);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal error: {ex.Message}");
+            }
+        }
+
+
 
         [HttpPost("send-email")]
         public async Task<IActionResult> SendEmail([FromBody] EmailRequestModel request)

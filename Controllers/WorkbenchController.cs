@@ -50,7 +50,7 @@ namespace ITQLankaAPI.Controllers
                 };
                 httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
                 httpRequestMessage.Headers.Add("Accept", "application/json");
-                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
                 httpRequestMessage.Headers.Add("taxBreakDown", "true");
 
                 var response = await client.SendAsync(httpRequestMessage);
@@ -74,7 +74,7 @@ namespace ITQLankaAPI.Controllers
                     var addOfferResponse = await AddOfferInternal(token, reservationId, requestBody);
 
 
-                    return Ok(new { initializeResponse = reservationId, addOfferResponse });
+                    return Ok(new { initializeResponse = reservationId });
 
                 }
                 else
@@ -149,8 +149,9 @@ namespace ITQLankaAPI.Controllers
                 };
                 httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
                 httpRequestMessage.Headers.Add("Accept", "application/json");
-                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
-                httpRequestMessage.Headers.Add("taxBreakDown", "true");
+                httpRequestMessage.Headers.Add("Content-Version", "11");
+                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+                //httpRequestMessage.Headers.Add("taxBreakDown", "true");
 
                 var response = await client.SendAsync(httpRequestMessage);
                 var responseBody = await response.Content.ReadAsStringAsync();

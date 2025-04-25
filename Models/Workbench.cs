@@ -12,4 +12,6 @@ namespace ITQLankaAPI.Models
         [JsonProperty("@type")]
         public string Type { get; set; } = "ReservationID";
     }
+
+
 }

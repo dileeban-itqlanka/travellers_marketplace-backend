@@ -1,4 +1,4 @@
-using ITQLankaAPI.Data;
+﻿using ITQLankaAPI.Data;
 using ITQLankaAPI.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
@@ -24,6 +24,17 @@ builder.Services.AddCors(options =>
                    .AllowAnyMethod(); // Allows any HTTP method (GET, POST, etc.)
         });
 });
+//builder.Services.AddCors(options =>
+//{
+//    options.AddPolicy("AllowFrontend", policy =>
+//    {
+//        policy
+//            .WithOrigins("http://localhost:4200") // ✅ Replace with your frontend URL
+//            .AllowAnyHeader()
+//            .AllowAnyMethod()
+//            .AllowCredentials(); // ✅ Required for cookies
+//    });
+//});
 builder.Services.AddAuthentication("Bearer")
     .AddJwtBearer("Bearer", options =>
     {
@@ -67,11 +78,10 @@ app.UseSwaggerUI();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
-// Apply the CORS policy globally
-//app.UseCors("AllowSpecificOrigin");
+
 app.UseCors("AllowAll");
-app.UseAuthorization();
 app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();

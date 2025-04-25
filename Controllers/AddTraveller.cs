@@ -4,6 +4,7 @@ using ITQLankaAPI.Data;
 using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -113,7 +114,7 @@ namespace ITQLankaAPI.Controllers
                     };
 
                     // Set headers for the API request
-                    httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+                    httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                     httpRequestMessage.Headers.Add("Accept", "application/json");
                     httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
                     httpRequestMessage.Headers.Add("taxBreakDown", "true");
@@ -191,7 +192,7 @@ namespace ITQLankaAPI.Controllers
         }
 
         [HttpPost("commit")]
-        public async Task<IActionResult> Commit([FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "WorkbenchId")] string workbenchId)
+        public async Task<IActionResult> Commit([FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "reservationiddevkit")] string workbenchId)
         {
 
             if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))

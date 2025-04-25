@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Net.Http;
 using System.Text;
+using static ITQLankaAPI.Models.AirPrice;
 
 namespace ITQLankaAPI.Controllers
 {
@@ -74,8 +75,11 @@ namespace ITQLankaAPI.Controllers
                     var addOfferResponse = await AddOfferInternal(token, reservationId, requestBody);
 
 
-                    return Ok(new { initializeResponse = reservationId });
-
+                    return Ok(new
+                    {
+                        initializeResponse = reservationId,
+                        addOfferResponse = addOfferResponse
+                    });
                 }
                 else
                 {
@@ -89,7 +93,7 @@ namespace ITQLankaAPI.Controllers
             }
         }
 
-        private async Task<string> AddOfferInternal(string token, string reservationId, dynamic requestBody)
+        private async Task<IActionResult> AddOfferInternal(string token, string reservationIdDevKit, dynamic requestBody)
         {
             try
             {
@@ -101,47 +105,65 @@ namespace ITQLankaAPI.Controllers
 
                 if (!string.IsNullOrEmpty(identifier) && identifier.EndsWith("_PC"))
                 {
-                    identifier = identifier.Substring(0, identifier.Length - 3); // Remove last 3 characters (_PC)
+                    identifier = identifier.Substring(0, identifier.Length - 3);
                 }
 
                 if (string.IsNullOrEmpty(identifier) || string.IsNullOrEmpty(offerId) || string.IsNullOrEmpty(productId))
                 {
-                    return "Error: Missing required fields in requestBody.";
+                    Console.WriteLine("Missing one or more required fields: identifier, offerId, productId");
+                    return BadRequest("Error: Missing required fields in requestBody.");
                 }
 
-                var addOfferRequest = new
+                var addOfferRequest = new Dictionary<string, object>
                 {
-                    OfferQueryBuildFromCatalogProductOfferings = new
+                    ["OfferQueryBuildFromCatalogProductOfferings"] = new Dictionary<string, object>
                     {
-                        BuildFromCatalogProductOfferingsRequest = new
+                        ["BuildFromCatalogProductOfferingsRequest"] = new Dictionary<string, object>
                         {
-                            @type = "BuildFromCatalogProductOfferingsRequestAir",
-                            CatalogProductOfferingsIdentifier = new
+                            ["@type"] = "BuildFromCatalogProductOfferingsRequestAir",
+                            ["CatalogProductOfferingsIdentifier"] = new Dictionary<string, object>
                             {
-                                Identifier = new { value = identifier }
+                                ["Identifier"] = new Dictionary<string, string>
+                                {
+                                    ["value"] = identifier
+                                }
                             },
-                            CatalogProductOfferingSelection = new[]
-                            {
-                        new
+                            ["CatalogProductOfferingSelection"] = new[]
+             {
+                new Dictionary<string, object>
+                {
+                    ["CatalogProductOfferingIdentifier"] = new Dictionary<string, object>
+                    {
+                        ["Identifier"] = new Dictionary<string, string>
                         {
-                            CatalogProductOfferingIdentifier = new
+                            ["value"] = offerId
+                        }
+                    },
+                    ["ProductIdentifier"] = new[]
+                    {
+                        new Dictionary<string, object>
+                        {
+                            ["Identifier"] = new Dictionary<string, string>
                             {
-                                Identifier = new { value = offerId }
-                            },
-                            ProductIdentifier = new[]
-                            {
-                                new { Identifier = new { value = productId } }
+                                ["value"] = productId
                             }
                         }
                     }
+                }
+            }
                         }
                     }
                 };
 
+
+
+
                 var requestContent = JsonConvert.SerializeObject(addOfferRequest);
+                Console.WriteLine("REQUEST JSON:");
+                Console.WriteLine(requestContent);
 
                 var client = _httpClientFactory.CreateClient();
-                var url = $"https://api.pp.travelport.com/11/air/book/airoffer/reservationworkbench/{reservationId}/offers/buildfromcatalogproductofferings";
+                var url = $"https://api.pp.travelport.com/11/air/book/airoffer/reservationworkbench/{reservationIdDevKit}/offers/buildfromcatalogproductofferings";
 
                 var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, url)
                 {
@@ -151,18 +173,33 @@ namespace ITQLankaAPI.Controllers
                 httpRequestMessage.Headers.Add("Accept", "application/json");
                 httpRequestMessage.Headers.Add("Content-Version", "11");
                 httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
-                //httpRequestMessage.Headers.Add("taxBreakDown", "true");
 
                 var response = await client.SendAsync(httpRequestMessage);
                 var responseBody = await response.Content.ReadAsStringAsync();
 
-                return responseBody;
+                Console.WriteLine("RESPONSE:");
+                Console.WriteLine($"Status: {(int)response.StatusCode} {response.StatusCode}");
+                Console.WriteLine("Body:");
+                Console.WriteLine(responseBody);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return StatusCode((int)response.StatusCode, $"Error: {response.StatusCode}, Details: {responseBody}");
+                }
+
+                return Ok(responseBody);
             }
             catch (Exception ex)
             {
-                return $"An error occurred in AddOffer: {ex.Message}";
+                Console.WriteLine("EXCEPTION OCCURRED:");
+                Console.WriteLine($"Message: {ex.Message}");
+                Console.WriteLine($"StackTrace: {ex.StackTrace}");
+
+                return StatusCode(500, $"An error occurred in AddOffer: {ex.Message}\nStackTrace: {ex.StackTrace}");
             }
         }
+
+
 
         [HttpPost("fetch")]
         public async Task<IActionResult> GetReservation(

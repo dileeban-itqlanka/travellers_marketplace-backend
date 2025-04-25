@@ -77,11 +77,10 @@ namespace ITQLankaAPI.Controllers
 
         //    return Ok(credentials);
         //}
-        private async Task<string> CallMainApiAsync()
-        {
-            // Here, you'll call the main API using the stored credentials
-            var httpClient = _httpClientFactory.CreateClient();
 
+        public async Task<string> CallMainApiAsync()
+        {
+            var httpClient = _httpClientFactory.CreateClient();
             var requestData = new Dictionary<string, string>
             {
                 { "grant_type", "password" },
@@ -93,31 +92,73 @@ namespace ITQLankaAPI.Controllers
 
             var formContent = new FormUrlEncodedContent(requestData);
 
-            // Send the request
             var response = await httpClient.PostAsync("https://oauth.pp.travelport.com/oauth/oauth20/token", formContent);
-            // Get the current timestamp for the response
             var currentTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
 
             if (response.IsSuccessStatusCode)
             {
-                // If successful, include the current time in the response
                 var apiResponse = await response.Content.ReadAsStringAsync();
-
-                // Parse and add the fetchTime property
                 var jsonObject = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, object>>(apiResponse);
                 jsonObject["fetchTime"] = currentTimestamp;
 
-                // Serialize back to JSON
                 var updatedResponse = Newtonsoft.Json.JsonConvert.SerializeObject(jsonObject, Newtonsoft.Json.Formatting.Indented);
+
+                // Get Set-Cookie from upstream API
+                if (response.Headers.TryGetValues("Set-Cookie", out var cookieValues))
+                {
+                    Response.Headers.Append("Set-Cookie", string.Join("; ", cookieValues));
+                }
 
                 return updatedResponse;
             }
             else
             {
                 var errorResponse = await response.Content.ReadAsStringAsync();
-                return $"Error: {response.StatusCode} - {errorResponse}";
+                return $"Error 500: {errorResponse}";
             }
         }
+
+        //private async Task<string> CallMainApiAsync()
+        //{
+        //    // Here, you'll call the main API using the stored credentials
+        //    var httpClient = _httpClientFactory.CreateClient();
+
+        //    var requestData = new Dictionary<string, string>
+        //    {
+        //        { "grant_type", "password" },
+        //        { "client_id", "travelportAPI-3aE4IEx0DDM51dltT45Ab15f" },
+        //        { "client_secret", "e80c89f8cd9fba2fbd9629091f5f403e1e6162e8" }, // Ensure string
+        //        { "username", "TP80632436" },
+        //        { "password", "aek7gNOb" } // Ensure string
+        //    };
+
+        //    var formContent = new FormUrlEncodedContent(requestData);
+
+        //    // Send the request
+        //    var response = await httpClient.PostAsync("https://oauth.pp.travelport.com/oauth/oauth20/token", formContent);
+        //    // Get the current timestamp for the response
+        //    var currentTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
+
+        //    if (response.IsSuccessStatusCode)
+        //    {
+        //        // If successful, include the current time in the response
+        //        var apiResponse = await response.Content.ReadAsStringAsync();
+
+        //        // Parse and add the fetchTime property
+        //        var jsonObject = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, object>>(apiResponse);
+        //        jsonObject["fetchTime"] = currentTimestamp;
+
+        //        // Serialize back to JSON
+        //        var updatedResponse = Newtonsoft.Json.JsonConvert.SerializeObject(jsonObject, Newtonsoft.Json.Formatting.Indented);
+
+        //        return updatedResponse;
+        //    }
+        //    else
+        //    {
+        //        var errorResponse = await response.Content.ReadAsStringAsync();
+        //        return $"Error: {response.StatusCode} - {errorResponse}";
+        //    }
+        //}
 
         // Helper function to ensure conversion to string
         private string m(object value)

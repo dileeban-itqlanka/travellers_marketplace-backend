@@ -181,17 +181,17 @@ namespace ITQLankaAPI.Controllers
                     {
                         ProcessCatalogProductOfferings(searchResults, contentType);
 
-                        var processedResponse = new
-                        {
-                            SequenceOneOfferings = sequenceOneOfferings,
-                            IdentifierValue
-                        };                        
                         //var processedResponse = new
                         //{
                         //    SequenceOneOfferings = sequenceOneOfferings,
-                        //    SequenceTwoOfferings = sequenceTwoOfferings,
                         //    IdentifierValue
                         //};
+                        var processedResponse = new
+                        {
+                            SequenceOneOfferings = sequenceOneOfferings,
+                            SequenceTwoOfferings = sequenceTwoOfferings,
+                            IdentifierValue
+                        };
 
                         var cacheOptions = new MemoryCacheEntryOptions()
                             .SetSlidingExpiration(TimeSpan.FromMinutes(10))
@@ -230,6 +230,8 @@ namespace ITQLankaAPI.Controllers
                 var brandReferenceList = searchResults.ReferenceList?.ElementAtOrDefault(3)?.Brand ?? new List<Brand>();
                 var referenceTermsList = searchResults.ReferenceList?.ElementAtOrDefault(2)?.TermsAndConditions ?? new List<TermsAndConditions>();
                 var referenceProductList = searchResults.ReferenceList?.ElementAtOrDefault(1)?.Product ?? new List<Product>();
+                var referenceFlightList = searchResults.ReferenceList?.ElementAtOrDefault(0)?.Flight ?? new List<FlightDetail>();
+
 
                 var carriers = new List<string>();
                 foreach (var catalogProductOffering in catalogProductOfferings)
@@ -271,31 +273,33 @@ namespace ITQLankaAPI.Controllers
                                 {
                                     foreach (var product in brandOffering.Product)
                                     {
-                                        //var matchedProduct = referenceProductList.FirstOrDefault(prod => prod.Id == product.productRef);
-                                        //productId.ProductRef = matchedProduct?.Id;
+                                        var matchedProduct = referenceProductList.FirstOrDefault(prod => prod.Id == product.ProductRef);
+                                        product.ProductRef = matchedProduct?.Id;
 
-                                        //// Now, check the FlightSegment
-                                        //if (product.FlightSegment != null)
-                                        //{
-                                        //    foreach (var segment in product.FlightSegment)
-                                        //    {
-                                        //        string flightRef = segment.Flight?.FlightRef;
-                                        //        if (!string.IsNullOrEmpty(flightRef))
-                                        //        {
-                                        //            Console.WriteLine($"FlightRef: {flightRef}");
+                                        // Now, check the FlightSegment
+                                        if (matchedProduct.FlightSegment != null)
+                                        {
+                                            foreach (var segment in matchedProduct.FlightSegment)
+                                            {
+                                                string flightRef = segment.Flight?.FlightRef;
+                                                if (!string.IsNullOrEmpty(flightRef))
+                                                {
+                                                    Console.WriteLine($"FlightRef: {flightRef}");
 
-                                        //            // Find matching flight details
-                                        //            var matchedFlight = flightList.FirstOrDefault(f => f.Id == flightRef);
-                                        //            if (matchedFlight != null)
-                                        //            {
-                                        //                Console.WriteLine($"Flight Number: {matchedFlight.Number}");
-                                        //                Console.WriteLine($"Carrier: {matchedFlight.Carrier}");
-                                        //                Console.WriteLine($"Departure: {matchedFlight.Departure.Location} at {matchedFlight.Departure.Time}");
-                                        //                Console.WriteLine($"Arrival: {matchedFlight.Arrival.Location} at {matchedFlight.Arrival.Time}");
-                                        //            }
-                                        //        }
-                                        //    }
-                                        //}
+                                                    // Find matching flight details
+                                                    var matchedFlight = referenceFlightList.FirstOrDefault(f => f.Id == flightRef);
+                                                    if (matchedFlight != null)
+                                                    {
+                                                        option.FlightRefsDetails.Add(matchedFlight);
+
+                                                        Console.WriteLine($"Flight Number: {matchedFlight.Number}");
+                                                        Console.WriteLine($"Carrier: {matchedFlight.Carrier}");
+                                                        Console.WriteLine($"Departure: {matchedFlight.Departure.Location} at {matchedFlight.Departure.Time}");
+                                                        Console.WriteLine($"Arrival: {matchedFlight.Arrival.Location} at {matchedFlight.Arrival.Time}");
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -347,15 +351,14 @@ namespace ITQLankaAPI.Controllers
                         }
                     }
 
-                    //if (catalogProductOffering.Sequence == 1)
-                    //{
-                    //    sequenceOneOfferings.Add(catalogProductOffering);
-                    //}
-                    //else if (catalogProductOffering.Sequence == 2)
-                    //{
-                    //    sequenceTwoOfferings.Add(catalogProductOffering);
-                    //}                      
-                    sequenceOneOfferings.Add(catalogProductOffering);
+                    if (catalogProductOffering.Sequence == 1)
+                    {
+                        sequenceOneOfferings.Add(catalogProductOffering);
+                    }
+                    else if (catalogProductOffering.Sequence == 2)
+                    {
+                        sequenceTwoOfferings.Add(catalogProductOffering);
+                    }
                     IdentifierValue = identifier;
                 }
             }
@@ -499,17 +502,17 @@ namespace ITQLankaAPI.Controllers
                     {
                         ProcessCatalogProductOfferings(searchResults, contentType);
 
-                        var processedResponse = new
-                        {
-                            SequenceOneOfferings = sequenceOneOfferings,
-                            IdentifierValue
-                        };                        
                         //var processedResponse = new
                         //{
                         //    SequenceOneOfferings = sequenceOneOfferings,
-                        //    SequenceTwoOfferings = sequenceTwoOfferings,
                         //    IdentifierValue
-                        //};
+                        //};                        
+                        var processedResponse = new
+                        {
+                            SequenceOneOfferings = sequenceOneOfferings,
+                            SequenceTwoOfferings = sequenceTwoOfferings,
+                            IdentifierValue
+                        };
 
                         var cacheOptions = new MemoryCacheEntryOptions()
                             .SetSlidingExpiration(TimeSpan.FromMinutes(10))

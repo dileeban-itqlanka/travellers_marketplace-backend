@@ -196,6 +196,12 @@ namespace ITQLankaAPI.AdminController
             return await _context.UserPreferences.ToListAsync();
         }
 
+        [HttpGet("booking")]
+        public async Task<ActionResult<IEnumerable<Booking>>> GetBooking()
+        {
+            return await _context.Bookings.ToListAsync();
+        }
+
         [HttpPut("content/{Id}")]
         public async Task<IActionResult> UpdateUserContentType(int Id, [FromBody] UserPreference request)
         {

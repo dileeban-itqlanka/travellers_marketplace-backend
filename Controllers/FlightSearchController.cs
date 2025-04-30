@@ -69,7 +69,20 @@ namespace ITQLankaAPI.Controllers
             }
 
             // Extract contentType from the user preferences
+            // Initialize the variable so it's not 'unassigned'
+            List<string> contentSourceList = new List<string>();
+
             string contentType = userPreference.ContentType;
+
+            if (contentType == "COMBINED")
+            {
+                contentSourceList = new List<string> { "NDC", "GDS" };
+            }
+            else
+            {
+                contentSourceList = new List<string> { contentType };
+            }
+
 
             // Check if the response is already cached
 
@@ -127,7 +140,7 @@ namespace ITQLankaAPI.Controllers
                             Type = "CatalogProductOfferingsRequestAir",
                             MaxNumberOfUpsellsToReturn = 0,
                             OffersPerPage = 100,
-                            ContentSourceList = new List<string> { contentType }, // Pass contentType here
+                            ContentSourceList = contentSourceList, // Pass contentType here
                             PassengerCriteria = new List<PassengerCriteria>
                             {
                                 new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Adult, PassengerTypeCode = "ADT" },
@@ -284,18 +297,80 @@ namespace ITQLankaAPI.Controllers
                                                 string flightRef = segment.Flight?.FlightRef;
                                                 if (!string.IsNullOrEmpty(flightRef))
                                                 {
-                                                    Console.WriteLine($"FlightRef: {flightRef}");
-
                                                     // Find matching flight details
                                                     var matchedFlight = referenceFlightList.FirstOrDefault(f => f.Id == flightRef);
                                                     if (matchedFlight != null)
                                                     {
                                                         option.FlightRefsDetails.Add(matchedFlight);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }else if(contentType == "COMBINED")
+                    {
+                        // Loop through ProductBrandOptions
+                        foreach (var option in productBrandOptions)
+                        {
+                            var productReff = option.ProductBrandOffering ?? new List<ProductBrandOffering>();
 
-                                                        Console.WriteLine($"Flight Number: {matchedFlight.Number}");
-                                                        Console.WriteLine($"Carrier: {matchedFlight.Carrier}");
-                                                        Console.WriteLine($"Departure: {matchedFlight.Departure.Location} at {matchedFlight.Departure.Time}");
-                                                        Console.WriteLine($"Arrival: {matchedFlight.Arrival.Location} at {matchedFlight.Arrival.Time}");
+                            foreach (var brandOffering in productReff)
+                            {
+                                if (brandOffering.ContentSource == "GDS")
+                                {
+                                    if (brandOffering.Product != null)
+                                    {
+                                        foreach (var product in brandOffering.Product)
+                                        {
+                                            var matchedProduct = referenceProductList.FirstOrDefault(prod => prod.Id == product.ProductRef);
+                                            product.ProductRef = matchedProduct?.Id;
+
+                                            // Now, check the FlightSegment
+                                            if (matchedProduct.FlightSegment != null)
+                                            {
+                                                foreach (var segment in matchedProduct.FlightSegment)
+                                                {
+                                                    string flightRef = segment.Flight?.FlightRef;
+                                                    if (!string.IsNullOrEmpty(flightRef))
+                                                    {
+                                                        // Find matching flight details
+                                                        var matchedFlight = referenceFlightList.FirstOrDefault(f => f.Id == flightRef);
+                                                        if (matchedFlight != null)
+                                                        {
+                                                            option.FlightRefsDetails.Add(matchedFlight);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                else if(brandOffering.ContentSource == "NDC")
+                                {
+                                    if (brandOffering.Product != null)
+                                    {
+                                        foreach (var product in brandOffering.Product)
+                                        {
+                                            var matchedProduct = referenceProductList.FirstOrDefault(prod => prod.Id == product.ProductRef);
+                                            product.ProductRef = matchedProduct?.Id;
+
+                                            // Now, check the FlightSegment
+                                            if (matchedProduct.FlightSegment != null)
+                                            {
+                                                foreach (var segment in matchedProduct.FlightSegment)
+                                                {
+                                                    string flightRef = segment.Flight?.FlightRef;
+                                                    if (!string.IsNullOrEmpty(flightRef))
+                                                    {
+                                                        // Find matching flight details
+                                                        var matchedFlight = referenceFlightList.FirstOrDefault(f => f.Id == flightRef);
+                                                        if (matchedFlight != null)
+                                                        {
+                                                            option.FlightRefsDetails.Add(matchedFlight);
+                                                        }
                                                     }
                                                 }
                                             }
@@ -388,7 +463,18 @@ namespace ITQLankaAPI.Controllers
             }
 
             // Extract contentType from the user preferences
+            List<string> contentSourceList = new List<string>();
+
             string contentType = userPreference.ContentType;
+
+            if (contentType == "COMBINED")
+            {
+                contentSourceList = new List<string> { "NDC", "GDS" };
+            }
+            else
+            {
+                contentSourceList = new List<string> { contentType };
+            }
 
             if (_cache.TryGetValue(cacheKey, out var cachedResponse))  // ✅ No type mismatch
             {
@@ -440,7 +526,7 @@ namespace ITQLankaAPI.Controllers
                             Type = "CatalogProductOfferingsRequestAir",
                             MaxNumberOfUpsellsToReturn = 0,
                             OffersPerPage = 100,
-                            ContentSourceList = new List<string> { contentType },
+                            ContentSourceList = contentSourceList,
                             PassengerCriteria = new List<PassengerCriteria>
                             {
                                 new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Adult, PassengerTypeCode = "ADT" },

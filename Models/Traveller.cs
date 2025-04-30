@@ -65,6 +65,17 @@ namespace ITQLankaAPI.Models
 
         [JsonProperty("Surname")]
         public string Surname { get; set; }
+    }  
+    public class PersonName
+    {
+        [JsonProperty("@type")]
+        public string Type { get; set; } = "PersonName";
+
+        [JsonProperty("Given")]
+        public string Given { get; set; }
+
+        [JsonProperty("Surname")]
+        public string Surname { get; set; }
     }
 
     public class TelephoneDetail
@@ -115,7 +126,7 @@ namespace ITQLankaAPI.Models
         public string Gender { get; set; }
 
         [JsonProperty("PersonName")]
-        public PersonNameDetail PersonName { get; set; }
+        public PersonName PersonName { get; set; }
     }
 
     public class ExternalTravelerRequest

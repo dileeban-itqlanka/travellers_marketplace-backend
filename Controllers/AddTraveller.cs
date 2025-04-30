@@ -96,7 +96,7 @@ namespace ITQLankaAPI.Controllers
                                         IssueCountry = traveler.IssueCountry,
                                         BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
                                         Gender = traveler.Gender,
-                                        PersonName = new PersonNameDetail
+                                        PersonName = new PersonName
                                         {
                                             Given = traveler.Given,
                                             Surname = traveler.Surname
@@ -162,6 +162,7 @@ namespace ITQLankaAPI.Controllers
                 //var emailRequest = new EmailRequestModel
                 //{
                 //    Email = "shafwan.anwer@gmail.com", // Make sure reservationBody contains the correct email
+                //    Contact = "+940774452475",
                 //    PassengerName = "AMM SHAFWAN",
                 //    PNR = "GYR235",
                 //    Departure = "CMB",
@@ -224,58 +225,8 @@ namespace ITQLankaAPI.Controllers
 
             try
             {
-                // --- Print Request ---
-                Console.WriteLine("Request:");
-                Console.WriteLine($"{httpRequestMessage.Method} {httpRequestMessage.RequestUri}");
-
-                // Request Headers
-                Console.WriteLine("Request Headers:");
-                foreach (var header in httpRequestMessage.Headers)
-                {
-                    Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
-                }
-
-                // Request Content & Content Headers
-                if (httpRequestMessage.Content != null)
-                {
-                    foreach (var header in httpRequestMessage.Content.Headers)
-                    {
-                        Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
-                    }
-
-                    var requestBody = await httpRequestMessage.Content.ReadAsStringAsync();
-                    Console.WriteLine("Request Body:");
-                    Console.WriteLine(requestBody);
-                }
-
-                // --- Send & Get Response ---
                 var response = await client.SendAsync(httpRequestMessage);
                 var responseBody = await response.Content.ReadAsStringAsync();
-
-                // --- Print Response ---
-                Console.WriteLine("\nResponse:");
-                Console.WriteLine($"Status Code: {response.StatusCode}");
-
-                // Response Headers
-                Console.WriteLine("Response Headers:");
-                foreach (var header in response.Headers)
-                {
-                    Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
-                }
-
-                // Response Content Headers
-                if (response.Content != null)
-                {
-                    foreach (var header in response.Content.Headers)
-                    {
-                        Console.WriteLine($"{header.Key}: {string.Join(", ", header.Value)}");
-                    }
-                }
-
-                // Response Body
-                Console.WriteLine("Response Body:");
-                Console.WriteLine(responseBody);
-
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -331,6 +282,7 @@ namespace ITQLankaAPI.Controllers
 
                         <div class='details'>
                             <p><b>Passenger Name:</b> {request.PassengerName}</p>
+                            <p><b>Passenger Contact:</b> {request.Contact}</p>
                             <p><b>Booking Reference (PNR):</b> {request.PNR}</p>
                             <p><b>Flight:</b> {request.Departure} ✈ {request.Arrival}</p>
                             <p><b>Departure Date:</b> {request.DepartureDate}</p>
@@ -401,6 +353,7 @@ namespace ITQLankaAPI.Controllers
 
                 <div class='details'>
                     <p><b>Passenger Name:</b> {request.PassengerName}</p>
+                    <p><b>Passenger Contact:</b> {request.Contact}</p>
                     <p><b>Booking Reference (PNR):</b> {request.PNR}</p>
                     <p><b>Flight:</b> {request.Departure} ✈ {request.Arrival}</p>
                     <p><b>Departure Date:</b> {request.DepartureDate}</p>
@@ -440,6 +393,7 @@ namespace ITQLankaAPI.Controllers
     public class EmailRequestModel
     {
         public string Email { get; set; }
+        public string Contact { get; set; }
         public string PassengerName { get; set; }
         public string PNR { get; set; }
         public string Departure { get; set; }

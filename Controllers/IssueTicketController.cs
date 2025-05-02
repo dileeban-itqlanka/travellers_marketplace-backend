@@ -1,0 +1,261 @@
+﻿using ITQLankaAPI.Data;
+using ITQLankaAPI.Models;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+
+namespace ITQLankaAPI.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    public class IssueTicketController : ControllerBase
+    {
+
+        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly DBContext _context;
+
+        public IssueTicketController(IHttpClientFactory httpClientFactory, DBContext context)
+        {
+            _httpClientFactory = httpClientFactory;
+            _context = context;
+        }
+
+        [HttpPost("start-session")]
+        public async Task<IActionResult> StartSession([FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "PNRDevKit")] string PNRDevKit)
+        {
+
+            if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
+            {
+                return BadRequest("Invalid or missing Authorization header.");
+            }
+
+            if (string.IsNullOrEmpty(PNRDevKit))
+            {
+                return BadRequest("Missing PNRDevKit header.");
+            }
+            var token = authorizationHeader.Replace("Bearer ", string.Empty);
+
+            var client = _httpClientFactory.CreateClient();
+
+            var requestUrl = $"https://api.pp.travelport.com/11/air/book/session/reservationworkbench/buildfromlocator?Locator={PNRDevKit}";
+
+            var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, requestUrl);
+
+            // Headers
+            httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+            httpRequestMessage.Headers.Add("Content-Version", "11");
+
+            httpRequestMessage.Content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
+
+            try
+            {
+                var response = await client.SendAsync(httpRequestMessage);
+                var responseBody = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                    return StatusCode((int)response.StatusCode, $"Error making reservation: {responseBody}");
+
+                // Parse and extract the Identifier value
+                using var doc = JsonDocument.Parse(responseBody);
+                var identifierValue = doc.RootElement
+                    .GetProperty("ReservationResponse")
+                    .GetProperty("Identifier")
+                    .GetProperty("value")
+                    .GetString();
+
+                // Call FOP API with token and identifier
+                var (fopSuccess, fopResponse, fopError) = await CallFopApi(token, identifierValue);
+                if (!fopSuccess)
+                    return StatusCode(500, $"FOP call failed: {fopError}");
+
+                return Ok(new
+                {
+                    Identifier = identifierValue,
+                    FOP = JsonDocument.Parse(fopResponse).RootElement
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal error: {ex.Message}");
+            }
+        }
+
+
+        private async Task<(bool Success, string Response, string ErrorMessage)> CallFopApi(string token, string identifier)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient();
+
+                var requestUrl = $"https://api.pp.travelport.com/11/air/payment/reservationworkbench/{identifier}/formofpayment";
+
+                var fopPayload = new
+                {
+                    FormOfPaymentCash = new
+                    {
+                        id = "formOfPayment_1",
+                        FormOfPaymentRef = "formOfPayment_1",
+                        Identifier = new
+                        {
+                            authority = "Travelport",
+                            value = "A0656EFF-FAF4-456F-B061-0161008D6FOP"
+                        }
+                    }
+                };
+
+                var json = JsonSerializer.Serialize(fopPayload);
+                var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+                var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+                request.Headers.Add("Content-Version", "11");
+                request.Content = content;
+
+                var response = await client.SendAsync(request);
+                var responseBody = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                    return (false, null, responseBody);
+
+                return (true, responseBody, null);
+            }
+            catch (Exception ex)
+            {
+                return (false, null, ex.Message);
+            }
+        }
+
+
+        [HttpPost("make-payment")]
+        public async Task<IActionResult> MakePayment([FromHeader(Name = "Authorization")] string authorizationHeader,[FromBody] PaymentRequestModel paymentRequest)
+        {
+            if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
+            {
+                return BadRequest("Invalid or missing Authorization header.");
+            }
+
+            var token = authorizationHeader.Replace("Bearer ", string.Empty);
+            var client = _httpClientFactory.CreateClient();
+
+            var requestUrl = $"https://api.pp.travelport.com/11/air/paymentoffer/reservationworkbench/{paymentRequest.Identifier}/payments";
+
+            var payload = new
+            {
+                Payment = new
+                {
+                    id = "payment_1",
+                    Identifier = new
+                    {
+                        authority = "Travelport",
+                        value = paymentRequest.PaymentIdentifier
+                    },
+                    Amount = new
+                    {
+                        code = "USD",
+                        minorUnit = 2,
+                        currencySource = "Charged",
+                        approximateInd = true,
+                        value = paymentRequest.Amount
+                    },
+                    FormOfPaymentIdentifier = new
+                    {
+                        id = "formOfPayment_1",
+                        FormOfPaymentRef = "formOfPayment_1",
+                        Identifier = new
+                        {
+                            authority = "Travelport",
+                            value = paymentRequest.FormOfPaymentIdentifier
+                        }
+                    },
+                    OfferIdentifier = new[]
+                    {
+                new
+                {
+                    id = "offer_1",
+                    offerRef = "offer_1",
+                    Identifier = new
+                    {
+                        authority = "Travelport",
+                        value = paymentRequest.OfferIdentifier
+                    }
+                }
+            }
+                }
+            };
+
+            var json = JsonSerializer.Serialize(payload);
+            var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+            request.Headers.Add("Content-Version", "11");
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            try
+            {
+                var response = await client.SendAsync(request);
+                var responseBody = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    return StatusCode((int)response.StatusCode, responseBody);
+                }
+
+                // 🔽 Add this block
+                var (reservationSuccess, reservationResponse, reservationError) = await CallReservationApi(token, paymentRequest.Identifier);
+                if (!reservationSuccess)
+                    return StatusCode(500, $"Reservation call failed: {reservationError}");
+
+                return Ok(new
+                {
+                    Identifier = paymentRequest.Identifier,
+                    Reservation = JsonDocument.Parse(reservationResponse).RootElement
+                });
+
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Internal error: {ex.Message}");
+            }
+        }
+
+        private async Task<(bool Success, string Response, string ErrorMessage)> CallReservationApi(string token, string identifier)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient();
+
+                var requestUrl = $"https://api.pp.travelport.com/11/air/book/reservation/reservations/{identifier}";
+
+                var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+                request.Headers.Add("Content-Version", "11");
+
+                request.Content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
+
+                var response = await client.SendAsync(request);
+                var responseBody = await response.Content.ReadAsStringAsync();
+
+                if (!response.IsSuccessStatusCode)
+                    return (false, null, responseBody);
+
+                return (true, responseBody, null);
+            }
+            catch (Exception ex)
+            {
+                return (false, null, ex.Message);
+            }
+        }
+
+
+
+    }
+}

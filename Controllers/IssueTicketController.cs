@@ -23,7 +23,7 @@ namespace ITQLankaAPI.Controllers
         }
 
         [HttpPost("start-session")]
-        public async Task<IActionResult> StartSession([FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "PNRDevKit")] string PNRDevKit)
+        public async Task<IActionResult> StartSession([FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "pnrdevkit")] string PNRDevKit)
         {
 
             if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
@@ -35,6 +35,7 @@ namespace ITQLankaAPI.Controllers
             {
                 return BadRequest("Missing PNRDevKit header.");
             }
+
             var token = authorizationHeader.Replace("Bearer ", string.Empty);
 
             var client = _httpClientFactory.CreateClient();
@@ -43,22 +44,21 @@ namespace ITQLankaAPI.Controllers
 
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, requestUrl);
 
-            // Headers
             httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
-            httpRequestMessage.Headers.Add("Content-Version", "11");
-
-            httpRequestMessage.Content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
+            httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            httpRequestMessage.Headers.Add("Content-Version", "11"); // ✅ Add this
 
             try
             {
+
                 var response = await client.SendAsync(httpRequestMessage);
-                var responseBody = await response.Content.ReadAsStringAsync();
+                var responseBody = await response.Content.ReadAsStringAsync();                    
 
                 if (!response.IsSuccessStatusCode)
-                    return StatusCode((int)response.StatusCode, $"Error making reservation: {responseBody}");
-
+                {
+                     return StatusCode((int)response.StatusCode, $"Error making reservation: {responseBody}");
+                }
                 // Parse and extract the Identifier value
                 using var doc = JsonDocument.Parse(responseBody);
                 var identifierValue = doc.RootElement
@@ -74,7 +74,7 @@ namespace ITQLankaAPI.Controllers
 
                 return Ok(new
                 {
-                    Identifier = identifierValue,
+                    Commit = JsonDocument.Parse(responseBody).RootElement,
                     FOP = JsonDocument.Parse(fopResponse).RootElement
                 });
             }
@@ -152,12 +152,12 @@ namespace ITQLankaAPI.Controllers
                     id = "payment_1",
                     Identifier = new
                     {
-                        authority = "Travelport",
+                        authority = paymentRequest.Authority,
                         value = paymentRequest.PaymentIdentifier
                     },
                     Amount = new
                     {
-                        code = "USD",
+                        code = paymentRequest.Code,
                         minorUnit = 2,
                         currencySource = "Charged",
                         approximateInd = true,
@@ -169,20 +169,20 @@ namespace ITQLankaAPI.Controllers
                         FormOfPaymentRef = "formOfPayment_1",
                         Identifier = new
                         {
-                            authority = "Travelport",
-                            value = paymentRequest.FormOfPaymentIdentifier
+                            authority = paymentRequest.Authority,
+                            value = paymentRequest.Identifier
                         }
                     },
                     OfferIdentifier = new[]
                     {
                 new
                 {
-                    id = "offer_1",
-                    offerRef = "offer_1",
+                    id = paymentRequest.OfferIdentifier,
+                    offerRef = paymentRequest.OfferIdentifier,
                     Identifier = new
                     {
-                        authority = "Travelport",
-                        value = paymentRequest.OfferIdentifier
+                        authority = paymentRequest.Authority,
+                        value = paymentRequest.FormOfPaymentIdentifier
                     }
                 }
             }

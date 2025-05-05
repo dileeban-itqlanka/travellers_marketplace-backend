@@ -15,11 +15,13 @@ namespace ITQLankaAPI.Models
 
     public class PaymentRequestModel
     {
-        public string Identifier { get; set; } // ReservationWorkbench ID
+        public string Identifier { get; set; }
         public string PaymentIdentifier { get; set; }
         public string FormOfPaymentIdentifier { get; set; }
         public string OfferIdentifier { get; set; }
-        public string Amount { get; set; }
+        public decimal Amount { get; set; }
+        public string Code { get; set; }
+        public string Authority { get; set; }
     }
 
 

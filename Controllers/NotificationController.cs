@@ -1,8 +1,4 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc;
-using System.Net;
-using System.Net.Mail;
-using System.Threading.Tasks;
 
 namespace ITQLankaAPI.Controllers
 {
@@ -18,8 +14,8 @@ namespace ITQLankaAPI.Controllers
         {
             try
             {
-                const string accountSid = "your-twilio-account-sid";
-                const string authToken = "your-twilio-auth-token";
+                //const string accountSid = "your-twilio-account-sid";
+                //const string authToken = "your-twilio-auth-token";
 
                 //TwilioClient.Init(accountSid, authToken);
 

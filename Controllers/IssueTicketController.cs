@@ -2,7 +2,9 @@
 using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Globalization;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -45,9 +47,10 @@ namespace ITQLankaAPI.Controllers
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, requestUrl);
 
             httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
-            httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            httpRequestMessage.Headers.Add("Content-Version", "11"); // ✅ Add this
+            httpRequestMessage.Headers.Add("Accept", "application/json");
+            httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+            httpRequestMessage.Headers.Add("taxBreakDown", "true");
+            httpRequestMessage.Headers.Add("Content-Version", "11");
 
             try
             {
@@ -253,6 +256,66 @@ namespace ITQLankaAPI.Controllers
             {
                 return (false, null, ex.Message);
             }
+        }
+
+        //[HttpPost("payhere/generate-hash")]
+        //public IActionResult GenerateHash([FromBody] PayHereRequestModel model)
+        //{
+        //    var merchantId = "1230346";
+        //    var merchantSecret = "YourMerchantSecret";
+        //    var orderId = model.OrderId;
+        //    var amount = model.Amount.ToString("F2", CultureInfo.InvariantCulture); // "1000.00"
+        //    var currency = model.Currency;
+
+        //    var localMd5 = CreateMD5(merchantSecret).ToUpperInvariant();
+        //    var hashSource = merchantId + orderId + amount + currency + localMd5;
+        //    var hash = CreateMD5(hashSource).ToUpperInvariant();
+
+        //    return Ok(new { hash });
+        //}
+
+        private string CreateMD5(string input)
+        {
+            using (var md5 = MD5.Create())
+            {
+                byte[] inputBytes = Encoding.UTF8.GetBytes(input);
+                byte[] hashBytes = md5.ComputeHash(inputBytes);
+                return BitConverter.ToString(hashBytes).Replace("-", "").ToLower();
+            }
+        }
+
+
+        [HttpPost("payhere/notify")]
+        public IActionResult Notify()
+        {
+            var form = Request.Form;
+
+            string merchantId = form["merchant_id"];
+            string orderId = form["order_id"];
+            string payhereAmount = form["payhere_amount"];
+            string payhereCurrency = form["payhere_currency"];
+            string statusCode = form["status_code"];
+            string md5sig = form["md5sig"];
+
+            var merchantSecret = "YourMerchantSecret";
+            var localMd5 = CreateMD5(merchantSecret).ToUpperInvariant();
+
+            var generatedSig = CreateMD5(
+                merchantId + orderId + payhereAmount + payhereCurrency + statusCode + localMd5
+            ).ToUpperInvariant();
+
+            if (generatedSig == md5sig && statusCode == "2")
+            {
+                // ✅ Payment is verified & successful
+                // TODO: Update DB as success
+            }
+            else
+            {
+                // ❌ Invalid or failed
+                // TODO: Mark as failed or log attempt
+            }
+
+            return Ok();
         }
 
 

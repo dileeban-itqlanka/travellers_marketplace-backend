@@ -1,8 +1,9 @@
 ﻿using ITQLankaAPI.Data;
 using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using System.Text;
+using System.Text.Json;
 
 
 namespace ITQLankaAPI.Controllers
@@ -12,25 +13,25 @@ namespace ITQLankaAPI.Controllers
     public class AuthController : Controller
     {
         private readonly IHttpClientFactory _httpClientFactory;
-        //private readonly DBContext _context;
+        private readonly DBContext _context;
 
-        public AuthController(IHttpClientFactory httpClientFactory)
+        public AuthController(IHttpClientFactory httpClientFactory, DBContext context)
         {
             _httpClientFactory = httpClientFactory;
-            //_context = context;
+            _context = context;
         }
 
         [HttpPost("authorize")]
         public async Task<IActionResult> Authorize([FromBody] AuthorizeRequest request)
         {
             // Fetch the credentials based on the PCC
-            //var credentials = await _context.ApiCredentials
-            //    .FirstOrDefaultAsync(c => c.PCC == request.PCC);
+            var credentials = await _context.ApiCredentials
+                .FirstOrDefaultAsync(c => c.PCC == request.PCC);
 
-            //if (credentials == null)
-            //{
-            //    return NotFound("Credentials not found for the provided PCC.");
-            //}
+            if (credentials == null)
+            {
+                return NotFound("Credentials not found for the provided PCC.");
+            }
 
             // Now that we have the credentials, we'll call the main API
             var result = await CallMainApiAsync();
@@ -40,59 +41,68 @@ namespace ITQLankaAPI.Controllers
 
         // Endpoint for inserting API credentials
         [HttpPost("add-credentials")]
-        //public async Task<IActionResult> AddCredentials([FromBody] ApiCredentials request)
-        //{
-        //    if (!ModelState.IsValid)
-        //    {
-        //        return BadRequest(ModelState);
-        //    }
+        public async Task<IActionResult> AddCredentials([FromBody] ApiCredentialsDto request)
+        {
+            if (!ModelState.IsValid)
+            {
+                return BadRequest(ModelState);
+            }
 
-        //    // Ensure that no duplicate PCC exists
-        //    var existingCredentials = await _context.ApiCredentials
-        //        .FirstOrDefaultAsync(c => c.PCC == request.PCC);
+            // Ensure that no duplicate PCC exists
+            var existingCredentials = await _context.ApiCredentials
+                .FirstOrDefaultAsync(c => c.PCC == request.PCC);
 
-        //    if (existingCredentials != null)
-        //    {
-        //        return Conflict("Credentials for the provided PCC already exist.");
-        //    }
+            if (existingCredentials != null)
+            {
+                return Conflict("Credentials for the provided PCC already exist.");
+            }
+            var credentials = new ApiCredentials
+            {
+                PCC = request.PCC,
+                ClientId = request.ClientId,
+                Username = request.Username,
 
-        //    // Insert new credentials into the database
-        //    _context.ApiCredentials.Add(request);
-        //    await _context.SaveChangesAsync();
+                // 2. This works ONLY if request.ClientSecret is a string (from the DTO)
+                ClientSecret = System.Text.Encoding.UTF8.GetBytes(request.ClientSecret ?? ""),
+                Password = System.Text.Encoding.UTF8.GetBytes(request.Password ?? "")
+            };
+            // Insert new credentials into the database
+            _context.ApiCredentials.Add(credentials);
+            await _context.SaveChangesAsync();
 
-        //    return CreatedAtAction(nameof(GetCredentials), new { pcc = request.PCC }, request);
-        //}
+            return CreatedAtAction(nameof(GetCredentials), new { pcc = request.PCC }, request);
+        }
 
-        // Endpoint for retrieving credentials based on PCC
-        //[HttpGet("credentials/{pcc}")]
-        //public async Task<IActionResult> GetCredentials(string pcc)
-        //{
-        //    var credentials = await _context.ApiCredentials
-        //        .FirstOrDefaultAsync(c => c.PCC == pcc);
+        //Endpoint for retrieving credentials based on PCC
+        [HttpGet("credentials/{pcc}")]
+        public async Task<IActionResult> GetCredentials(string pcc)
+        {
+            var credentials = await _context.ApiCredentials
+                .FirstOrDefaultAsync(c => c.PCC == pcc);
 
-        //    if (credentials == null)
-        //    {
-        //        return NotFound("Credentials not found for the provided PCC.");
-        //    }
+            if (credentials == null)
+            {
+                return NotFound("Credentials not found for the provided PCC.");
+            }
 
-        //    return Ok(credentials);
-        //}
+            return Ok(credentials);
+        }
 
-        public async Task<string> CallMainApiAsync()
+        private async Task<string> CallMainApiAsync()
         {
             var httpClient = _httpClientFactory.CreateClient();
             var requestData = new Dictionary<string, string>
             {
                 { "grant_type", "password" },
-                { "client_id", "travelportAPI-3aE4IEx0DDM51dltT45Ab15f" },
-                { "client_secret", "e80c89f8cd9fba2fbd9629091f5f403e1e6162e8" }, // Ensure string
-                { "username", "TP80632436" },
-                { "password", "aek7gNOb" } // Ensure string
+                { "client_id", "ISpiYxWT8r1rfMCkKiHp4HsLpyOA1hz3" },
+                { "client_secret", "C0Sdvh6SuXcVT7abfBNX4DPWIsok5heRmsd-6IZb-tYDSD60UZh5EgrjA5OcYkt0" }, // Ensure string
+                { "username", "TP22497906" },
+                { "password", "XgxNZ9Fm" } // Ensure string
             };
 
             var formContent = new FormUrlEncodedContent(requestData);
 
-            var response = await httpClient.PostAsync("https://oauth.pp.travelport.com/oauth/oauth20/token", formContent);
+            var response = await httpClient.PostAsync("https://auth.pp.travelport.net/oauth/token", formContent);
             var currentTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
 
             if (response.IsSuccessStatusCode)
@@ -118,59 +128,13 @@ namespace ITQLankaAPI.Controllers
             }
         }
 
-        //private async Task<string> CallMainApiAsync()
-        //{
-        //    // Here, you'll call the main API using the stored credentials
-        //    var httpClient = _httpClientFactory.CreateClient();
-
-        //    var requestData = new Dictionary<string, string>
-        //    {
-        //        { "grant_type", "password" },
-        //        { "client_id", "travelportAPI-3aE4IEx0DDM51dltT45Ab15f" },
-        //        { "client_secret", "e80c89f8cd9fba2fbd9629091f5f403e1e6162e8" }, // Ensure string
-        //        { "username", "TP80632436" },
-        //        { "password", "aek7gNOb" } // Ensure string
-        //    };
-
-        //    var formContent = new FormUrlEncodedContent(requestData);
-
-        //    // Send the request
-        //    var response = await httpClient.PostAsync("https://oauth.pp.travelport.com/oauth/oauth20/token", formContent);
-        //    // Get the current timestamp for the response
-        //    var currentTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
-
-        //    if (response.IsSuccessStatusCode)
-        //    {
-        //        // If successful, include the current time in the response
-        //        var apiResponse = await response.Content.ReadAsStringAsync();
-
-        //        // Parse and add the fetchTime property
-        //        var jsonObject = Newtonsoft.Json.JsonConvert.DeserializeObject<Dictionary<string, object>>(apiResponse);
-        //        jsonObject["fetchTime"] = currentTimestamp;
-
-        //        // Serialize back to JSON
-        //        var updatedResponse = Newtonsoft.Json.JsonConvert.SerializeObject(jsonObject, Newtonsoft.Json.Formatting.Indented);
-
-        //        return updatedResponse;
-        //    }
-        //    else
-        //    {
-        //        var errorResponse = await response.Content.ReadAsStringAsync();
-        //        return $"Error: {response.StatusCode} - {errorResponse}";
-        //    }
-        //}
-
-        // Helper function to ensure conversion to string
-        private string m(object value)
+        public class ApiCredentialsDto
         {
-            if (value is byte[] byteArray)
-            {
-                return Convert.ToBase64String(byteArray); // Encode byte[] as Base64 string
-            }
-
-            return value?.ToString() ?? string.Empty; // Convert to string or return empty string if null
+            public string PCC { get; set; }
+            public string ClientId { get; set; }
+            public string ClientSecret { get; set; }
+            public string Username { get; set; }
+            public string Password { get; set; }
         }
-
-
     }
 }

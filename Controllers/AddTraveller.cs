@@ -3,6 +3,7 @@ using Azure.Core;
 using ITQLankaAPI.Data;
 using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.OpenApi.Any;
 using Newtonsoft.Json;
 using System;
 using System.Net;
@@ -10,6 +11,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Mail;
 using System.Text;
+using ModelLocation = ITQLankaAPI.Models.Location;
 
 namespace ITQLankaAPI.Controllers
 {
@@ -108,7 +110,7 @@ namespace ITQLankaAPI.Controllers
 
                     var requestContent = JsonConvert.SerializeObject(externalRequest);
 
-                    var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, $"https://api.pp.travelport.com/11/air/book/traveler/reservationworkbench/{workbenchId}/travelers")
+                    var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, $"https://api.pp.travelport.net/11/air/book/traveler/reservationworkbench/{workbenchId}/travelers")
                     {
                         Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                     };
@@ -116,9 +118,9 @@ namespace ITQLankaAPI.Controllers
                     // Set headers for the API request
                     httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                     httpRequestMessage.Headers.Add("Accept", "application/json");
-                    httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+                    httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
                     httpRequestMessage.Headers.Add("taxBreakDown", "true");
-
+                    httpRequestMessage.Headers.Add("Content-Version", "11");
                     //function to add to aray 
                     // end
 
@@ -231,6 +233,63 @@ namespace ITQLankaAPI.Controllers
                 if (!response.IsSuccessStatusCode)
                 {
                     return StatusCode((int)response.StatusCode, $"Error making reservation: {responseBody}");
+                }
+
+                var result = JsonConvert.DeserializeObject<ReservationRoot>(responseBody);
+
+                var firstOffer = result.ReservationResponse.Reservation.Offer.FirstOrDefault();
+                var firstProduct = firstOffer?.Product.FirstOrDefault();
+                var firstSegment = firstProduct?.FlightSegment?.FirstOrDefault();
+                var amount = firstOffer?.Price.TotalPrice ?? 0;
+                var pnr = result.ReservationResponse.Reservation.Receipt?.FirstOrDefault()?.Confirmation?.Locator?.value;
+                var passengers = result.ReservationResponse.Reservation.Traveler?.Count ?? 0;
+                string tripType = "JourneyBased"; // default
+
+                var displaySequences = result.ReservationResponse.Reservation.ReservationDisplaySequence.DisplaySequence;
+
+                if (displaySequences.Count == 1)
+                {
+                    tripType = "OneWay";
+                }
+                else if (displaySequences.Count == 2)
+                {
+                    var first = displaySequences[0];
+                    var second = displaySequences[1];
+
+                    if (first.OfferRef == second.OfferRef && first.ProductRef == second.ProductRef)
+                    {
+                        tripType = "OneWay";
+                    }
+                    else
+                    {
+                        tripType = "Journey";
+                    }
+                }
+                else
+                {
+                    tripType = "OneWay";
+                }
+
+                    var booking = new Booking
+                    {
+                        TripType = tripType, // or "Return" based on context if known
+                        Origin = "N/A",
+                        Destination = "N/A",
+                        Passengers = passengers,
+                        PNR = pnr,
+                        Amount = amount,
+                        BookingDate = DateTime.UtcNow,
+                        CreatedAt = DateTime.UtcNow
+                    };
+
+                try
+                {
+                    _context.Bookings.Add(booking);
+                    await _context.SaveChangesAsync();
+                }
+                catch (Exception ex)
+                {
+                    return StatusCode(500, $"Failed to save booking: {ex.Message}");
                 }
 
                 return Ok(responseBody);

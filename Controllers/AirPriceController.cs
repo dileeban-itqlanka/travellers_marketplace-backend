@@ -6,6 +6,8 @@ using System.Net.Http;
 using System.Text;
 using static ITQLankaAPI.Models.AirPrice;
 using static ITQLankaAPI.Models.PriceReq;
+using System.Net.Http.Headers;
+using Microsoft.Extensions.Caching.Distributed;
 
 namespace ITQLankaAPI.Controllers
 {
@@ -14,10 +16,12 @@ namespace ITQLankaAPI.Controllers
     public class AirPriceController : Controller
     {
         private readonly IHttpClientFactory _httpClientFactory;
+        private readonly IDistributedCache _distributedCache;
 
-        public AirPriceController(IHttpClientFactory httpClientFactory)
+        public AirPriceController(IHttpClientFactory httpClientFactory, IDistributedCache distributedCache)
         {
             _httpClientFactory = httpClientFactory;
+            _distributedCache = distributedCache;
         }
 
         [HttpPost("air-price")]
@@ -46,6 +50,7 @@ namespace ITQLankaAPI.Controllers
                             Identifier = new AirPrice.Identifier
                             {
                                 Value = request.DepartureId
+                                       
                             }
                         },
                         ProductIdentifiers = new List<AirPrice.ProductIdentifier>
@@ -113,14 +118,16 @@ namespace ITQLankaAPI.Controllers
 
 
                 var client = _httpClientFactory.CreateClient();
-                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.com/11/air/price/offers/buildfromcatalogproductofferings")
+                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.net/11/air/price/offers/buildfromcatalogproductofferings")
                 {
                     Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                 };
-                httpRequestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", authorizationHeader.Replace("Bearer ", ""));
+
+                httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 httpRequestMessage.Headers.Add("Accept", "application/json");
-                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
                 httpRequestMessage.Headers.Add("taxBreakDown", "true");
+                httpRequestMessage.Headers.Add("Content-Version", "11");
 
                 var response = await client.SendAsync(httpRequestMessage);
                 var responseBody = await response.Content.ReadAsStringAsync();

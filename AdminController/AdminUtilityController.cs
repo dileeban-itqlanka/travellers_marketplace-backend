@@ -35,11 +35,11 @@ namespace ITQLankaAPI.AdminController
             return await _context.Booking_Limits.ToListAsync();
         }
 
-        //[HttpGet("booking")]
-        //public async Task<ActionResult<IEnumerable<BookingLimit>>> GetBookings()
-        //{
-        //    return await _context.Bookings.ToListAsync();
-        //}
+        [HttpGet("booking")]
+        public async Task<ActionResult<IEnumerable<Booking>>> GetBookings()
+        {
+            return await _context.Bookings.ToListAsync();
+        }
 
         [HttpDelete("limits/{id}")]
         public async Task<IActionResult> DeleteLimit(int id)
@@ -196,12 +196,6 @@ namespace ITQLankaAPI.AdminController
             return await _context.UserPreferences.ToListAsync();
         }
 
-        [HttpGet("booking")]
-        public async Task<ActionResult<IEnumerable<Booking>>> GetBooking()
-        {
-            return await _context.Bookings.ToListAsync();
-        }
-
         [HttpPut("content/{Id}")]
         public async Task<IActionResult> UpdateUserContentType(int Id, [FromBody] UserPreference request)
         {
@@ -284,8 +278,6 @@ namespace ITQLankaAPI.AdminController
             return Ok(new { message = "User registered successfully" });
         }
 
-
-
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
         {
@@ -313,7 +305,56 @@ namespace ITQLankaAPI.AdminController
                 Role = user.Role
             });
         }
+        [HttpGet("dashboard-stats")]
+        public async Task<IActionResult> GetDashboardStats()
+        {
+            try
+            {
+                var labels = new List<string>();
+                var bookingsData = new List<int>();
+                var frequentFlightsData = new List<int>();
+                var siteActivityData = new List<int>();
 
+                var currentDate = DateTime.UtcNow;
+
+                // Loop through the last 6 months (e.g., Oct to Mar)
+                for (int i = 5; i >= 0; i--)
+                {
+                    var targetMonth = currentDate.AddMonths(-i);
+                    labels.Add(targetMonth.ToString("MMM")); // Formats as "Jan", "Feb", etc.
+
+                    // 1. Get ACTUAL Bookings from your database for this month
+                    int monthlyBookings = await _context.Bookings
+                        .CountAsync(b => b.BookingDate != null &&
+                                         b.BookingDate.Value.Year == targetMonth.Year &&
+                                         b.BookingDate.Value.Month == targetMonth.Month);
+
+                    bookingsData.Add(monthlyBookings);
+
+                    // 2. Simulated Data for Searches & Activity
+                    // (Replace these with actual queries if you create tables for them later)
+
+                    // Assume you get about 4 flight searches for every 1 actual booking
+                    frequentFlightsData.Add(monthlyBookings == 0 ? 15 : monthlyBookings * 4);
+
+                    // Assume you get about 12 random site visitors for every 1 actual booking
+                    siteActivityData.Add(monthlyBookings == 0 ? 45 : monthlyBookings * 12);
+                }
+
+                // Return the exact JSON structure your Angular component is expecting
+                return Ok(new
+                {
+                    labels = labels,
+                    frequentFlights = frequentFlightsData,
+                    siteActivity = siteActivityData,
+                    bookings = bookingsData
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred while fetching dashboard stats: {ex.Message}");
+            }
+        }
 
 
         private string GenerateJwtToken(User user)

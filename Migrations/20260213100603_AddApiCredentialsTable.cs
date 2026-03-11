@@ -20,7 +20,8 @@ namespace ITQLankaAPI.Migrations
                     ClientId = table.Column<string>(type: "nvarchar(max)", nullable: false),
                     ClientSecret = table.Column<byte[]>(type: "varbinary(max)", nullable: false),
                     Username = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Password = table.Column<byte[]>(type: "varbinary(max)", nullable: false)
+                    Password = table.Column<byte[]>(type: "varbinary(max)", nullable: false),
+                    XauthTravelportAccessgroup = table.Column<string>(type: "nvarchar(max)", nullable: false),
                 },
                 constraints: table =>
                 {

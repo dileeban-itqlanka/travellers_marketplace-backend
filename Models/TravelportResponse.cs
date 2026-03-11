@@ -110,12 +110,16 @@ namespace ITQLankaAPI.Models
     public class Flight
     {
         [JsonProperty("@type")]
-        public string Type { get; set; } = "FlightID";
+        public string Type { get; set; } = "Flight";
 
         public string FlightRef { get; set; }
-
-        // Optional: Reference to the full FlightDetail object
-        public FlightDetail FullFlightDetail { get; set; }
+        public string Duration { get; set; }
+        public string Carrier { get; set; }
+        public string Number { get; set; }
+        public string Equipment { get; set; }
+        public string Id { get; set; }
+        public DepartureDetail Departure { get; set; }
+        public ArrivalDetail Arrival { get; set; }
     }
 
 

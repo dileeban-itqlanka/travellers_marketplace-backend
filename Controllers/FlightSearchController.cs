@@ -13,7 +13,6 @@ using ITQLankaAPI.Data;
 using Microsoft.EntityFrameworkCore;
 
 
-
 namespace ITQLankaAPI.Controllers
 {
     [Route("api/[controller]")]
@@ -29,74 +28,110 @@ namespace ITQLankaAPI.Controllers
         List<CatalogProductOffering> sequenceTwoOfferings = new List<CatalogProductOffering>();
         private string IdentifierValue;
         private readonly DBContext _context;
+        private readonly IConfiguration _config;
 
 
 
-        public FlightSearchController(CatalogService catalogService, IHttpClientFactory httpClientFactory, IDistributedCache distributedCache, IMemoryCache cache, DBContext context)
+        public FlightSearchController(CatalogService catalogService, IHttpClientFactory httpClientFactory, IDistributedCache distributedCache, IMemoryCache cache, DBContext context, IConfiguration config)
         {
             _catalogService = catalogService;
             _httpClientFactory = httpClientFactory;
             _distributedCache = distributedCache;
             _cache = cache;
             _context = context;
+            _config = config;
         }
 
         [HttpPost("one-way")]
         public async Task<IActionResult> BookOneWayFlight([FromBody] FlightRequest request, [FromHeader(Name = "Authorization")] string authorizationHeader)
         {
             if (!ModelState.IsValid)
+            {
                 return BadRequest(ModelState);
+            }
 
+            // Extract the token from the request header
             if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
+            {
                 return BadRequest("Invalid or missing Authorization header.");
+            }
 
             var token = authorizationHeader.Replace("Bearer ", string.Empty);
 
             string passengerDetails = JsonConvert.SerializeObject(request.Passengers);
             string cacheKey = $"FlightRequest_{request.OnewayDeparture}_{request.OnewayDestination}_{request.OnewayDepartureDate}_{request.OnewayFlexibility}_{request.OnewayDirectFlights}_{passengerDetails}_{request.SelectedClass}_{request.DepartureDate}";
 
-            var userPreference = await _context.UserPreferences.OrderByDescending(u => u.UpdatedAt).FirstOrDefaultAsync();
-            
+            // Fetch user preference from the database
+            var userPreference = await _context.UserPreferences.FirstOrDefaultAsync();
+
             if (userPreference == null)
+            {
                 return NotFound("User preferences not found.");
+            }
 
-            List<string> contentSourceList = userPreference.ContentType == "COMBINED"
-                ? new List<string> { "NDC", "GDS" }
-                : new List<string> { userPreference.ContentType };
+            // Extract contentType from the user preferences
+            // Initialize the variable so it's not 'unassigned'
+            List<string> contentSourceList = new List<string>();
 
-            if (_cache.TryGetValue(cacheKey, out var cachedResponse))
+            string contentType = userPreference.ContentType;
+
+            if (contentType == "COMBINED")
+            {
+                contentSourceList = new List<string> { "NDC", "GDS" };
+            }
+            else
+            {
+                contentSourceList = new List<string> { contentType };
+            }
+
+
+            // Check if the response is already cached
+
+            if (_cache.TryGetValue(cacheKey, out var cachedResponse))  // ✅ No type mismatch
+            {
                 return Ok(cachedResponse);
+            }
+
 
             try
             {
+
                 var searchModifiersAir = new SearchModifiersAir
                 {
                     Type = "SearchModifiersAir",
                     CabinPreference = new List<CabinPreference>
                     {
                         new CabinPreference
-                            {
-                                Type = "CabinPreference",
-                                PreferenceType = "Permitted",
-                                Cabins = new List<string> { request.SelectedClass }
-                            }
-                    },
-                    ConnectionPreferences = request.OnewayDirectFlights ? new List<ConnectionPreferences>
-                    {
-                            new ConnectionPreferences
-                            {
-                                Type = "ConnectionPreferencesAir",
-                                FlightType = new FlightType
-                                {
-                                    Type = "FlightType",
-                                    ConnectionType = "NonStopDirect",
-                                    ExcludeInterlineConnectionsInd = true
-                                }
-                            }
+                        {
+                            Type = "CabinPreference",
+                            PreferenceType = "Permitted",
+                            Cabins = new List<string> { request.SelectedClass }
+                        }
                     }
-                    : null
                 };
+                // Conditionally assign `connectionPreferences`
+                if (request.OnewayDirectFlights)
+                {
+                    searchModifiersAir.ConnectionPreferences = new List<ConnectionPreferences>
+                    {
+                        new ConnectionPreferences
+                        {
+                            Type = "ConnectionPreferencesAir",
+                            FlightType = new FlightType
+                            {
+                                Type = "FlightType",
+                                ConnectionType = "NonStopDirect",
+                                ExcludeInterlineConnectionsInd = true
+                            }
+                        }
+                    };
+                }
+                else
+                {
+                    searchModifiersAir.ConnectionPreferences = null; // Or handle differently if needed
+                }
 
+                // Use the `searchModifiersAir` object in the main request:
                 var travelportRequest = new CatalogProduct
                 {
                     CatalogProductOfferingsQueryRequest = new CatalogProductOfferingsQueryRequest
@@ -106,7 +141,7 @@ namespace ITQLankaAPI.Controllers
                             Type = "CatalogProductOfferingsRequestAir",
                             MaxNumberOfUpsellsToReturn = 0,
                             OffersPerPage = 100,
-                            ContentSourceList = contentSourceList,
+                            ContentSourceList = contentSourceList, // Pass contentType here
                             PassengerCriteria = new List<PassengerCriteria>
                             {
                                 new PassengerCriteria { Type = "PassengerCriteria", Number = request.Passengers.Adult, PassengerTypeCode = "ADT" },
@@ -120,8 +155,16 @@ namespace ITQLankaAPI.Controllers
                                 {
                                     Type = "SearchCriteriaFlight",
                                     DepartureDate = request.DepartureDate,
-                                    From = new Location { Value = request.OnewayDeparture, CityOrAirport = "Airport Only" },
-                                    To = new Location { Value = request.OnewayDestination, CityOrAirport = "Airport Only" }
+                                    From = new Location
+                                {
+                                    Value = request.OnewayDeparture,
+                                    CityOrAirport = "Airport Only" // Set dynamically if needed
+                                },
+                                To = new Location
+                                {
+                                    Value = request.OnewayDestination,
+                                    CityOrAirport = "Airport Only" // Set dynamically if needed
+                                }
                                 }
                             },
                             SearchModifiersAir = searchModifiersAir,
@@ -138,13 +181,16 @@ namespace ITQLankaAPI.Controllers
                 };
                 var client = new HttpClient(clientHandler);
 
-                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.net/11/air/catalog/search/catalogproductofferings")
+
+                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, $"{_config["baseURL"]}/11/air/catalog/search/catalogproductofferings")
                 {
                     Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                 };
+                var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
+
                 httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 httpRequestMessage.Headers.Add("Accept", "application/json");
-                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", credentials.XauthTravelportAccessgroup);
                 httpRequestMessage.Headers.Add("taxBreakDown", "true");
                 httpRequestMessage.Headers.Add("Content-Version", "11");
 
@@ -534,14 +580,15 @@ namespace ITQLankaAPI.Controllers
 
                 var client = new HttpClient(clientHandler);
 
-                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, "https://api.pp.travelport.net/11/air/catalog/search/catalogproductofferings")
+                var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, $"{_config["baseURL"]}/11/air/catalog/search/catalogproductofferings")
                 {
                     Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                 };
 
                 httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 httpRequestMessage.Headers.Add("Accept", "application/json");
-                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+                var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
+                httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", credentials.XauthTravelportAccessgroup);
                 httpRequestMessage.Headers.Add("taxBreakDown", "true");
                 httpRequestMessage.Headers.Add("Content-Version", "11");
 

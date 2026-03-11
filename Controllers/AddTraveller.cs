@@ -1,16 +1,18 @@
 ﻿using Azure;
 using Azure.Core;
-using ITQLankaAPI.Data;
+using ITQLankaAPI.Services;
 using ITQLankaAPI.Models;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.OpenApi.Any;
+using System.Net.Http;
+using System.Text;
 using Newtonsoft.Json;
+using System.Net.Http.Headers;
+using Microsoft.OpenApi.Any;
+using ITQLankaAPI.Data;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Net;
-using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Net.Mail;
-using System.Text;
 using ModelLocation = ITQLankaAPI.Models.Location;
 
 namespace ITQLankaAPI.Controllers
@@ -22,17 +24,19 @@ namespace ITQLankaAPI.Controllers
     {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly DBContext _context;
+        private readonly IConfiguration _config;
 
-        public AddTraveller(IHttpClientFactory httpClientFactory, DBContext context)
+        public AddTraveller(IHttpClientFactory httpClientFactory, DBContext context, IConfiguration config)
         {
             _httpClientFactory = httpClientFactory;
             _context = context;
+            _config = config;
         }
 
         [HttpPost("add-traveler")]
-        public async Task<IActionResult> Traveler([FromBody] TravelerRequest request,[FromHeader(Name = "Authorization")] string authorizationHeader,[FromHeader(Name = "WorkbenchId")] string workbenchId)
+        public async Task<IActionResult> Traveler([FromBody] TravelerRequest request, [FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "reservationIdDevKit")] string workbenchId)
         {
-     
+
             if (!ModelState.IsValid)
             {
                 return BadRequest(ModelState);
@@ -73,52 +77,53 @@ namespace ITQLankaAPI.Controllers
                                 Surname = traveler.Surname
                             },
                             Telephone = new List<TelephoneDetail>
+                            {
+                                new TelephoneDetail
                                 {
-                                    new TelephoneDetail
-                                    {
-                                        CountryAccessCode = traveler.CountryAccessCode,
-                                        PhoneNumber = traveler.PhoneNumber,
-                                        Role = traveler.Role
-                                    }
-                                },
-                                                    Email = new List<EmailDetail>
+                                    CountryAccessCode = traveler.CountryAccessCode,
+                                    PhoneNumber = traveler.PhoneNumber,
+                                    Role = traveler.Role
+                                }
+                            },
+                            Email = new List<EmailDetail>
+                            {
+                                new EmailDetail
                                 {
-                                    new EmailDetail
-                                    {
-                                        Value = traveler.Email
-                                    }
-                                },
-                                                    TravelDocument = new List<TravelDocumentDetail>
+                                    Value = traveler.Email
+                                }
+                            },
+                            TravelDocument = new List<TravelDocumentDetail>
+                            {
+                                new TravelDocumentDetail
                                 {
-                                    new TravelDocumentDetail
+                                    DocNumber = traveler.DocNumber,
+                                    DocType = traveler.DocType,
+                                    ExpireDate = traveler.ExpireDate.ToString("yyyy-MM-dd"),
+                                    IssueCountry = traveler.IssueCountry,
+                                    BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
+                                    Gender = traveler.Gender,
+                                    PersonName = new PersonName
                                     {
-                                        DocNumber = traveler.DocNumber,
-                                        DocType = traveler.DocType,
-                                        ExpireDate = traveler.ExpireDate.ToString("yyyy-MM-dd"),
-                                        IssueCountry = traveler.IssueCountry,
-                                        BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
-                                        Gender = traveler.Gender,
-                                        PersonName = new PersonName
-                                        {
-                                            Given = traveler.Given,
-                                            Surname = traveler.Surname
-                                        }
+                                        Given = traveler.Given,
+                                        Surname = traveler.Surname
                                     }
                                 }
+                            }
                         }
                     };
 
                     var requestContent = JsonConvert.SerializeObject(externalRequest);
 
-                    var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, $"https://api.pp.travelport.net/11/air/book/traveler/reservationworkbench/{workbenchId}/travelers")
+                    var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, $"{_config["baseURL"]}/11/air/book/traveler/reservationworkbench/{workbenchId}/travelers")
                     {
                         Content = new StringContent(requestContent, Encoding.UTF8, "application/json")
                     };
+                    var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
 
                     // Set headers for the API request
                     httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                     httpRequestMessage.Headers.Add("Accept", "application/json");
-                    httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+                    httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", credentials.XauthTravelportAccessgroup);
                     httpRequestMessage.Headers.Add("taxBreakDown", "true");
                     httpRequestMessage.Headers.Add("Content-Version", "11");
                     //function to add to aray 
@@ -126,6 +131,7 @@ namespace ITQLankaAPI.Controllers
 
                     var response = await client.SendAsync(httpRequestMessage);
                     var responseBody = await response.Content.ReadAsStringAsync();
+
 
                     if (response.IsSuccessStatusCode)
                     {
@@ -135,7 +141,7 @@ namespace ITQLankaAPI.Controllers
                         {
                             var customer = new Customer
                             {
-                                CustomerName = traveler.Given +" "+ traveler.Surname,
+                                CustomerName = traveler.Given + " " + traveler.Surname,
                                 Contact = traveler.CountryAccessCode + traveler.PhoneNumber,
                                 BookingDate = DateTime.UtcNow,
                                 Email = traveler.Email
@@ -157,36 +163,8 @@ namespace ITQLankaAPI.Controllers
                     }
 
                 }
-                //var reservationBody = await MakeReservation(workbenchId, token);
-
                 return Ok(responses);
-
-                //var emailRequest = new EmailRequestModel
-                //{
-                //    Email = "shafwan.anwer@gmail.com", // Make sure reservationBody contains the correct email
-                //    Contact = "+940774452475",
-                //    PassengerName = "AMM SHAFWAN",
-                //    PNR = "GYR235",
-                //    Departure = "CMB",
-                //    Arrival = "DXB",
-                //    DepartureDate = "2025-04-04",
-                //    DepartureTime = "18:50",
-                //    Airline = "UL",
-                //    Cabin = "Economy"
-                //};
-
-                // Call SendEmail and handle the response
-                //var emailResult = await SendEmail(emailRequest);
-                //var adminemailResult = await SendAdminNotification(emailRequest);
-
-                //// Check if the email sending failed but still proceed with booking
-                //if (emailResult is ObjectResult result && result.StatusCode == 500)
-                //{
-                //    // Log the error instead of returning it
-                //    Console.WriteLine($"Email failed: {result.Value}");
-                //}
-
-                // **Return all responses (traveler + reservation)**
+                //**Return all responses(traveler +reservation)**
             }
             catch (Exception ex)
             {
@@ -195,7 +173,7 @@ namespace ITQLankaAPI.Controllers
         }
 
         [HttpPost("commit")]
-        public async Task<IActionResult> Commit([FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "reservationiddevkit")] string workbenchId)
+        public async Task<IActionResult> Commit([FromHeader(Name = "Authorization")] string authorizationHeader, [FromHeader(Name = "reservationIdDevKit")] string workbenchId)
         {
 
             if (string.IsNullOrEmpty(authorizationHeader) || !authorizationHeader.StartsWith("Bearer "))
@@ -211,16 +189,17 @@ namespace ITQLankaAPI.Controllers
 
             var client = _httpClientFactory.CreateClient();
 
-            var requestUrl = $"https://api.pp.travelport.com/11/air/book/reservation/reservations/{workbenchId}";
+            var requestUrl = $"{_config["baseURL"]}/11/air/book/reservation/reservations/{workbenchId}";
 
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, requestUrl);
 
             // Headers
             httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            httpRequestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
-            httpRequestMessage.Headers.Add("Content-Version", "11"); // ✅ Add this
-
+            httpRequestMessage.Headers.Add("Accept", "application/json");
+            var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
+            httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", credentials.XauthTravelportAccessgroup);
+            httpRequestMessage.Headers.Add("taxBreakDown", "true");
+            httpRequestMessage.Headers.Add("Content-Version", "11");
 
             // Optional content - Uncomment and modify if required
             httpRequestMessage.Content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
@@ -236,12 +215,15 @@ namespace ITQLankaAPI.Controllers
                 }
 
                 var result = JsonConvert.DeserializeObject<ReservationRoot>(responseBody);
-
+                if (result?.ReservationResponse?.Reservation == null)
+                {
+                    return BadRequest(new { error = "Reservation failed", details = responseBody });
+                }
                 var firstOffer = result.ReservationResponse.Reservation.Offer.FirstOrDefault();
                 var firstProduct = firstOffer?.Product.FirstOrDefault();
                 var firstSegment = firstProduct?.FlightSegment?.FirstOrDefault();
                 var amount = firstOffer?.Price.TotalPrice ?? 0;
-                var pnr = result.ReservationResponse.Reservation.Receipt?.FirstOrDefault()?.Confirmation?.Locator?.value;
+                var pnr = result.ReservationResponse.Reservation.Receipt[2].Confirmation?.Locator?.value;
                 var passengers = result.ReservationResponse.Reservation.Traveler?.Count ?? 0;
                 string tripType = "JourneyBased"; // default
 
@@ -270,17 +252,18 @@ namespace ITQLankaAPI.Controllers
                     tripType = "OneWay";
                 }
 
-                    var booking = new Booking
-                    {
-                        TripType = tripType, // or "Return" based on context if known
-                        Origin = "N/A",
-                        Destination = "N/A",
-                        Passengers = passengers,
-                        PNR = pnr,
-                        Amount = amount,
-                        BookingDate = DateTime.UtcNow,
-                        CreatedAt = DateTime.UtcNow
-                    };
+                var booking = new Booking
+                {
+                    TripType = tripType, 
+                    Origin = firstSegment?.Flight?.Departure?.Location,
+                    Destination = firstSegment?.Flight?.Arrival?.Location,
+                    Passengers = passengers,
+                    PNR = pnr,
+                    Amount = amount,
+                    BookingDate = firstSegment?.Flight?.Departure?.Date,
+                    BookingTime = firstSegment?.Flight?.Departure?.Time,
+                    CreatedAt = DateTime.Now
+                };
 
                 try
                 {
@@ -292,6 +275,46 @@ namespace ITQLankaAPI.Controllers
                     return StatusCode(500, $"Failed to save booking: {ex.Message}");
                 }
 
+                var user = await _context.Customers.FirstOrDefaultAsync();
+
+                var bookingRes = await _context.Bookings.FirstOrDefaultAsync();
+
+                var passangerFlight = firstProduct?.PassengerFlight?.FirstOrDefault();
+                var flightProduct = passangerFlight?.FlightProduct?.FirstOrDefault();
+
+                var emailRequest = new EmailRequestModel
+                {
+                    Email = user.Email,
+                    Contact = user.Contact,
+                    PassengerName = user.CustomerName,
+                    PNR = bookingRes.PNR,
+                    Departure = bookingRes.Origin,
+                    Arrival = bookingRes.Destination,
+                    DepartureDate = bookingRes.BookingDate,
+                    DepartureTime = bookingRes.BookingTime,
+                    Airline = firstSegment?.Flight?.Carrier,
+                    Cabin = flightProduct.Cabin,
+                };
+
+                var SmsRequest = new SmsRequest
+                {
+                    To = user.Contact,
+                    Message = "<html>\r\n<body style='font-family:Arial; color:#333'>\r\n<div style='padding:20px; border:1px solid #ddd; border-radius:10px; background:#f9f9f9'>\r\n<h2 style='color:#2c3e50'>Flight Booking Confirmation</h2>\r\n<p>Dear <b>{request.PassengerName}</b>,</p>\r\n<p>Your flight booking has been successfully confirmed.</p>\r\n\r\n<hr/>\r\n\r\n<p><b>Passenger Name:</b> {request.PassengerName}</p>\r\n<p><b>Contact:</b> {request.Contact}</p>\r\n<p><b>PNR:</b> {request.PNR}</p>\r\n<p><b>Flight:</b> {request.Departure} ✈ {request.Arrival}</p>\r\n<p><b>Departure Date:</b> {request.DepartureDate}</p>\r\n<p><b>Departure Time:</b> {request.DepartureTime}</p>\r\n<p><b>Airline:</b> {request.Airline}</p>\r\n<p><b>Cabin:</b> {request.Cabin}</p>\r\n\r\n<br/>\r\n<p>Thank you for choosing Galileo Flights. We wish you a pleasant journey!</p>\r\n\r\n<hr/>\r\n<p style='font-size:12px; color:#777'>\r\n<b>Galileo Flight Booking</b><br/>\r\nColombo, Sri Lanka<br/>\r\n support@galileo.lk , +94 77 123 4567\r\n</p>\r\n</div>\r\n</body>\r\n</html>",
+                };
+
+                //Call SendEmail and handle the response
+                // var emailResult = await SendEmail(emailRequest);
+                //var adminemailResult = await SendAdminNotification(emailRequest);
+
+                // Check if the email sending failed but still proceed with booking
+                //if (emailResult is ObjectResult results && results.StatusCode == 500)
+                //{
+                //    // Log the error instead of returning it
+                //    Console.WriteLine($"Email failed: {results.Value}");
+                //}
+
+                //Call sendSMS function
+                //var smsResult = SendSms(SmsRequest);
                 return Ok(responseBody);
             }
             catch (Exception ex)
@@ -302,61 +325,59 @@ namespace ITQLankaAPI.Controllers
 
 
 
-        [HttpPost("send-email")]
-        public async Task<IActionResult> SendEmail([FromBody] EmailRequestModel request)
+        
+        private async Task<IActionResult> SendEmail([FromBody] EmailRequestModel request)
         {
             try
             {
-                var smtpClient = new SmtpClient("smtp.office365.com")
+                var smtpClient = new SmtpClient(_config["EmailSettings:SmtpServer"])
                 {
-                    Port = 587,
-                    Credentials = new NetworkCredential("shafwan.anwer@galileo.lk", "MAR@202425"),
-                    EnableSsl = true, // Required for Outlook
+                    Port = int.Parse(_config["EmailSettings:Port"]),
+                    Credentials = new NetworkCredential(
+                        _config["EmailSettings:SenderEmail"],
+                        _config["EmailSettings:AppPassword"]
+                    ),
+                    EnableSsl = true,
                 };
 
                 var mailMessage = new MailMessage
                 {
-                    From = new MailAddress("shafwan.anwer@galileo.lk", "Galileo Flight Booking"),
+                    From = new MailAddress(
+                        _config["EmailSettings:SenderEmail"],
+                        "Galileo Flight Booking"
+                    ),
                     Subject = "Your Flight Booking Confirmation",
-                    IsBodyHtml = true, // Enable HTML formatting
+                    IsBodyHtml = true,
                 };
 
-                // Dynamically create email body using input
                 string emailBody = $@"
                 <html>
-                <head>
-                    <style>
-                        body {{ font-family: Arial, sans-serif; color: #333; }}
-                        .container {{ padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #f9f9f9; }}
-                        h2 {{ color: #2c3e50; }}
-                        .details {{ margin-top: 10px; }}
-                        .footer {{ margin-top: 20px; font-size: 12px; color: #777; }}
-                    </style>
-                </head>
-                <body>
-                    <div class='container'>
-                        <h2>Flight Booking Confirmation</h2>
+                <body style='font-family:Arial; color:#333'>
+                    <div style='padding:20px; border:1px solid #ddd; border-radius:10px; background:#f9f9f9'>
+                        <h2 style='color:#2c3e50'>Flight Booking Confirmation</h2>
                         <p>Dear <b>{request.PassengerName}</b>,</p>
-                        <p>We are pleased to confirm your flight booking with the details below:</p>
+                        <p>Your flight booking has been successfully confirmed.</p>
 
-                        <div class='details'>
-                            <p><b>Passenger Name:</b> {request.PassengerName}</p>
-                            <p><b>Passenger Contact:</b> {request.Contact}</p>
-                            <p><b>Booking Reference (PNR):</b> {request.PNR}</p>
-                            <p><b>Flight:</b> {request.Departure} ✈ {request.Arrival}</p>
-                            <p><b>Departure Date:</b> {request.DepartureDate}</p>
-                            <p><b>Departure Time:</b> {request.DepartureTime}</p>
-                            <p><b>Airline:</b> {request.Airline}</p>
-                            <p><b>Cabin:</b> {request.Cabin}</p>
-                        </div>
+                        <hr/>
 
+                        <p><b>Passenger Name:</b> {request.PassengerName}</p>
+                        <p><b>Contact:</b> {request.Contact}</p>
+                        <p><b>PNR:</b> {request.PNR}</p>
+                        <p><b>Flight:</b> {request.Departure} ✈ {request.Arrival}</p>
+                        <p><b>Departure Date:</b> {request.DepartureDate}</p>
+                        <p><b>Departure Time:</b> {request.DepartureTime}</p>
+                        <p><b>Airline:</b> {request.Airline}</p>
+                        <p><b>Cabin:</b> {request.Cabin}</p>
+
+                        <br/>
                         <p>Thank you for choosing Galileo Flights. We wish you a pleasant journey!</p>
 
-                        <div class='footer'>
-                            <p><b>Galileo Flight Booking</b><br>
-                            📍 123 Travel Street, Colombo, Sri Lanka<br>
-                            📧 support@galileo.lk | 📞 +94 77 123 4567</p>
-                        </div>
+                        <hr/>
+                        <p style='font-size:12px; color:#777'>
+                            <b>Galileo Flight Booking</b><br/>
+                            Colombo, Sri Lanka<br/>
+                            support@galileo.lk | +94 77 123 4567
+                        </p>
                     </div>
                 </body>
                 </html>";
@@ -366,100 +387,125 @@ namespace ITQLankaAPI.Controllers
 
                 await smtpClient.SendMailAsync(mailMessage);
 
-                return Ok(new { success = true, message = "Flight booking email sent successfully." });
+                return Ok(new
+                {
+                    success = true,
+                    message = "Flight booking email sent successfully."
+                });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { success = false, message = "Failed to send email.", error = ex.Message });
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Failed to send email.",
+                    error = ex.Message
+                });
             }
         }
 
-        [HttpPost("send-admin-notification")]
-        public async Task<IActionResult> SendAdminNotification([FromBody] EmailRequestModel request)
+        
+        private async Task<IActionResult> SendAdminNotification([FromBody] EmailRequestModel request)
         {
             try
             {
-                var smtpClient = new SmtpClient("smtp.office365.com")
+                var smtpClient = new SmtpClient(_config["EmailSettings:SmtpServer"])
                 {
-                    Port = 587,
-                    Credentials = new NetworkCredential("shafwan.anwer@galileo.lk", "MAR@202425"),
-                    EnableSsl = true, // Required for Outlook
+                    Port = int.Parse(_config["EmailSettings:Port"]),
+                    Credentials = new NetworkCredential(
+                        _config["EmailSettings:SenderEmail"],
+                        _config["EmailSettings:AppPassword"]
+                    ),
+                    EnableSsl = true,
                 };
 
                 var mailMessage = new MailMessage
                 {
-                    From = new MailAddress("shafwan.anwer@galileo.lk", "Galileo Flight Booking"),
-                    Subject = "New Flight Booking Notification",
-                    IsBodyHtml = true, // Enable HTML formatting
+                    From = new MailAddress(
+                        _config["EmailSettings:SenderEmail"],
+                        "Galileo Flight Booking"
+                    ),
+                    Subject = "New Flight Booking Confirmation",
+                    IsBodyHtml = true,
                 };
 
-                // Dynamically create email body for the admin notification
                 string emailBody = $@"
-        <html>
-        <head>
-            <style>
-                body {{ font-family: Arial, sans-serif; color: #333; }}
-                .container {{ padding: 20px; border: 1px solid #ddd; border-radius: 10px; background-color: #f9f9f9; }}
-                h2 {{ color: #2c3e50; }}
-                .details {{ margin-top: 10px; }}
-                .footer {{ margin-top: 20px; font-size: 12px; color: #777; }}
-            </style>
-        </head>
-        <body>
-            <div class='container'>
-                <h2>New Flight Booking Notification</h2>
-                <p>A new flight booking has been confirmed with the following details:</p>
-
-                <div class='details'>
+                <html>
+                <body style='font-family:Arial'>
+                    <h2>New Flight Booking Notification</h2>
                     <p><b>Passenger Name:</b> {request.PassengerName}</p>
-                    <p><b>Passenger Contact:</b> {request.Contact}</p>
-                    <p><b>Booking Reference (PNR):</b> {request.PNR}</p>
+                    <p><b>Contact:</b> {request.Contact}</p>
+                    <p><b>PNR:</b> {request.PNR}</p>
                     <p><b>Flight:</b> {request.Departure} ✈ {request.Arrival}</p>
-                    <p><b>Departure Date:</b> {request.DepartureDate}</p>
-                    <p><b>Departure Time:</b> {request.DepartureTime}</p>
+                    <p><b>Date:</b> {request.DepartureDate}</p>
+                    <p><b>Time:</b> {request.DepartureTime}</p>
                     <p><b>Airline:</b> {request.Airline}</p>
                     <p><b>Cabin:</b> {request.Cabin}</p>
-                    <p><b>Passenger Email:</b> {request.Email}</p>
-                </div>
-
-                <p>Please review the booking and take the necessary actions.</p>
-
-                <div class='footer'>
-                    <p><b>Galileo Flight Booking</b><br>
-                    📍 123 Travel Street, Colombo, Sri Lanka<br>
-                    📧 support@galileo.lk | 📞 +94 77 123 4567</p>
-                </div>
-            </div>
-        </body>
-        </html>";
+                    <p><b>Email:</b> {request.Email}</p>
+                </body>
+                </html>";
 
                 mailMessage.Body = emailBody;
-                mailMessage.To.Add("admin@galileo.lk"); // Admin's email address
+                mailMessage.To.Add("dileebandileeban6@gmail.com");
 
                 await smtpClient.SendMailAsync(mailMessage);
 
-                return Ok(new { success = true, message = "Admin notification email sent successfully." });
+                return Ok(new { success = true });
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { success = false, message = "Failed to send admin notification email.", error = ex.Message });
+                return StatusCode(500, new
+                {
+                    success = false,
+                    error = ex.Message
+                });
             }
         }
 
+        private IActionResult SendSms([FromBody] SmsRequest smsRequest)
+        {
+            try
+            {
+                //string accountSid = _config["Twilio:AccountSid"];
+                //string authToken = _config["Twilio:AuthToken"];
+                //string fromNumber = _config["Twilio:FromNumber"];
 
-    }
+                //TwilioClient.Init(accountSid, authToken);
 
-    public class EmailRequestModel
-    {
-        public string Email { get; set; }
-        public string Contact { get; set; }
-        public string PassengerName { get; set; }
-        public string PNR { get; set; }
-        public string Departure { get; set; }
-        public string Arrival { get; set; }
-        public string DepartureDate { get; set; }
-        public string DepartureTime { get; set; }
-        public string Airline { get; set; }
-        public string Cabin { get; set; }
+                // 3. Send the message
+                //var message = MessageResource.Create(
+                    //body: smsRequest.Message,
+                    //from: new Twilio.Types.PhoneNumber(fromNumber),
+                    //to: new Twilio.Types.PhoneNumber(smsRequest.To)
+                //);
+
+                //return Ok(new { success = true, message = "SMS sent successfully.", sid = message.Sid });
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { success = false, message = "Failed to send SMS.", error = ex.Message });
+            }
+        }
+
+        public class SmsRequest
+        {
+            public string To { get; set; }
+            public string Message { get; set; }
+        }
+        public class EmailRequestModel
+        {
+            public string Email { get; set; }
+            public string Contact { get; set; }
+            public string PassengerName { get; set; }
+            public string PNR { get; set; }
+            public string Departure { get; set; }
+            public string Arrival { get; set; }
+            public DateTime? DepartureDate { get; set; }
+            public string DepartureTime { get; set; }
+            public string Airline { get; set; }
+            public string Cabin { get; set; }
+        }
+
     }
 }

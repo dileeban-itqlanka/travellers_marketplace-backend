@@ -14,11 +14,13 @@ namespace ITQLankaAPI.Controllers
     {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly DBContext _context;
+        private readonly IConfiguration _config;
 
-        public AuthController(IHttpClientFactory httpClientFactory, DBContext context)
+        public AuthController(IHttpClientFactory httpClientFactory, DBContext context, IConfiguration config)
         {
             _httpClientFactory = httpClientFactory;
             _context = context;
+            _config = config;
         }
 
         [HttpPost("authorize")]
@@ -91,18 +93,24 @@ namespace ITQLankaAPI.Controllers
         private async Task<string> CallMainApiAsync()
         {
             var httpClient = _httpClientFactory.CreateClient();
+
+            var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
+
+            string dbClientSecret = Encoding.UTF8.GetString(credentials.ClientSecret);
+            string dbPassword = Encoding.UTF8.GetString(credentials.Password);
+
             var requestData = new Dictionary<string, string>
             {
                 { "grant_type", "password" },
-                { "client_id", "ISpiYxWT8r1rfMCkKiHp4HsLpyOA1hz3" },
-                { "client_secret", "C0Sdvh6SuXcVT7abfBNX4DPWIsok5heRmsd-6IZb-tYDSD60UZh5EgrjA5OcYkt0" }, // Ensure string
-                { "username", "TP22497906" },
-                { "password", "XgxNZ9Fm" } // Ensure string
+                { "client_id", credentials.ClientId },
+                { "client_secret", dbClientSecret },
+                { "username", credentials.Username },
+                { "password", dbPassword }
             };
 
             var formContent = new FormUrlEncodedContent(requestData);
-
-            var response = await httpClient.PostAsync("https://auth.pp.travelport.net/oauth/token", formContent);
+            httpClient.BaseAddress = new Uri(_config["baseURL"]);
+            var response = await httpClient.PostAsync("oauth/token", formContent);
             var currentTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
 
             if (response.IsSuccessStatusCode)

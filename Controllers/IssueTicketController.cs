@@ -7,6 +7,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 
 namespace ITQLankaAPI.Controllers
 {
@@ -17,11 +18,13 @@ namespace ITQLankaAPI.Controllers
 
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly DBContext _context;
+        private readonly IConfiguration _config;
 
-        public IssueTicketController(IHttpClientFactory httpClientFactory, DBContext context)
+        public IssueTicketController(IHttpClientFactory httpClientFactory, DBContext context, IConfiguration config)
         {
             _httpClientFactory = httpClientFactory;
             _context = context;
+            _config = config;
         }
 
         [HttpPost("start-session")]
@@ -42,13 +45,14 @@ namespace ITQLankaAPI.Controllers
 
             var client = _httpClientFactory.CreateClient();
 
-            var requestUrl = $"https://api.pp.travelport.com/11/air/book/session/reservationworkbench/buildfromlocator?Locator={PNRDevKit}";
+            var requestUrl = $"{_config["baseURL"]}/11/air/book/session/reservationworkbench/buildfromlocator?Locator={PNRDevKit}";
 
             var httpRequestMessage = new HttpRequestMessage(HttpMethod.Post, requestUrl);
 
             httpRequestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             httpRequestMessage.Headers.Add("Accept", "application/json");
-            httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "7C6A54F8-78FF-458E-909E-194900761899");
+            var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
+            httpRequestMessage.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", credentials.XauthTravelportAccessgroup);
             httpRequestMessage.Headers.Add("taxBreakDown", "true");
             httpRequestMessage.Headers.Add("Content-Version", "11");
 
@@ -92,9 +96,11 @@ namespace ITQLankaAPI.Controllers
         {
             try
             {
+                var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
+
                 var client = _httpClientFactory.CreateClient();
 
-                var requestUrl = $"https://api.pp.travelport.com/11/air/payment/reservationworkbench/{identifier}/formofpayment";
+                var requestUrl = $"{_config["baseURL"]}/11/air/payment/reservationworkbench/{identifier}/formofpayment";
 
                 var fopPayload = new
                 {
@@ -105,7 +111,7 @@ namespace ITQLankaAPI.Controllers
                         Identifier = new
                         {
                             authority = "Travelport",
-                            value = "A0656EFF-FAF4-456F-B061-0161008D6FOP"
+                            value = credentials.XauthTravelportAccessgroup
                         }
                     }
                 };
@@ -116,7 +122,8 @@ namespace ITQLankaAPI.Controllers
                 var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+
+                request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", credentials.XauthTravelportAccessgroup);
                 request.Headers.Add("Content-Version", "11");
                 request.Content = content;
 
@@ -146,7 +153,7 @@ namespace ITQLankaAPI.Controllers
             var token = authorizationHeader.Replace("Bearer ", string.Empty);
             var client = _httpClientFactory.CreateClient();
 
-            var requestUrl = $"https://api.pp.travelport.com/11/air/paymentoffer/reservationworkbench/{paymentRequest.Identifier}/payments";
+            var requestUrl = $"{_config["baseURL"]}/11/air/paymentoffer/reservationworkbench/{paymentRequest.Identifier}/payments";
 
             var payload = new
             {
@@ -196,7 +203,8 @@ namespace ITQLankaAPI.Controllers
             var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-            request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+            var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
+            request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", credentials.XauthTravelportAccessgroup);
             request.Headers.Add("Content-Version", "11");
             request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
@@ -234,12 +242,13 @@ namespace ITQLankaAPI.Controllers
             {
                 var client = _httpClientFactory.CreateClient();
 
-                var requestUrl = $"https://api.pp.travelport.com/11/air/book/reservation/reservations/{identifier}";
+                var requestUrl = $"{_config["baseURL"]}/11/air/book/reservation/reservations/{identifier}";
 
                 var request = new HttpRequestMessage(HttpMethod.Post, requestUrl);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", "E41F154B-04FC-46AD-9089-011C0C9C4089");
+                var credentials = await _context.ApiCredentials.FirstOrDefaultAsync();
+                request.Headers.Add("XAUTH_TRAVELPORT_ACCESSGROUP", credentials.XauthTravelportAccessgroup);
                 request.Headers.Add("Content-Version", "11");
 
                 request.Content = new StringContent(string.Empty, Encoding.UTF8, "application/json");
@@ -257,22 +266,6 @@ namespace ITQLankaAPI.Controllers
                 return (false, null, ex.Message);
             }
         }
-
-        //[HttpPost("payhere/generate-hash")]
-        //public IActionResult GenerateHash([FromBody] PayHereRequestModel model)
-        //{
-        //    var merchantId = "1230346";
-        //    var merchantSecret = "YourMerchantSecret";
-        //    var orderId = model.OrderId;
-        //    var amount = model.Amount.ToString("F2", CultureInfo.InvariantCulture); // "1000.00"
-        //    var currency = model.Currency;
-
-        //    var localMd5 = CreateMD5(merchantSecret).ToUpperInvariant();
-        //    var hashSource = merchantId + orderId + amount + currency + localMd5;
-        //    var hash = CreateMD5(hashSource).ToUpperInvariant();
-
-        //    return Ok(new { hash });
-        //}
 
         private string CreateMD5(string input)
         {

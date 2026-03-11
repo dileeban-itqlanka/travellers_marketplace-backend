@@ -8,6 +8,7 @@
         public byte[] ClientSecret { get; set; } // Encrypted, so decrypt when using
         public string Username { get; set; }
         public byte[] Password { get; set; } // Encrypted, so decrypt when using
+        public string XauthTravelportAccessgroup { get; set; }
     }
 
     public class AuthorizeRequest

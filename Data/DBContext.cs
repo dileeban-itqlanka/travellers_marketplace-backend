@@ -16,7 +16,6 @@ namespace ITQLankaAPI.Data
         public DbSet<User> Users { get; set; }
         public DbSet<BlogPost> Blogs { get; set; }
         public DbSet<Booking> Bookings { get; set; }
-
         public DbSet<ITQLankaAPI.Models.Airports> Airports { get; set; }
         public DbSet<ITQLankaAPI.Models.ApiCredentials> ApiCredentials { get; set; }
     }
@@ -38,6 +37,8 @@ namespace ITQLankaAPI.Data
         public decimal Amount { get; set; }
 
         public DateTime? BookingDate { get; set; }
+
+        public string BookingTime { get; set; }
 
         public DateTime? CreatedAt { get; set; }
     }

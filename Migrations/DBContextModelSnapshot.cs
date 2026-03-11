@@ -17,7 +17,7 @@ namespace ITQLankaAPI.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.23")
+                .HasAnnotation("ProductVersion", "8.0.24")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -35,6 +35,10 @@ namespace ITQLankaAPI.Migrations
 
                     b.Property<DateTime?>("BookingDate")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("BookingTime")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime?>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -63,6 +67,27 @@ namespace ITQLankaAPI.Migrations
                     b.ToTable("Bookings");
                 });
 
+            modelBuilder.Entity("ITQLankaAPI.Models.Airports", b =>
+                {
+                    b.Property<int>("ID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ID"));
+
+                    b.Property<string>("Country")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("IATA")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("ID");
+
+                    b.ToTable("Airports");
+                });
+
             modelBuilder.Entity("ITQLankaAPI.Models.ApiCredentials", b =>
                 {
                     b.Property<int>("Id")
@@ -88,6 +113,10 @@ namespace ITQLankaAPI.Migrations
                         .HasColumnType("varbinary(max)");
 
                     b.Property<string>("Username")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("XauthTravelportAccessgroup")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 

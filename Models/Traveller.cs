@@ -9,7 +9,8 @@ namespace ITQLankaAPI.Models
     }
 
     public class Traveller
-    {
+    {   
+        public string Prefix { get; set; }
         public string PassengerTypeCode { get; set; }
         public string Given { get; set; }
         public string Surname { get; set; }
@@ -60,6 +61,9 @@ namespace ITQLankaAPI.Models
         [JsonProperty("@type")]
         public string Type { get; set; } = "PersonNameDetail";
 
+        [JsonProperty("Prefix")]
+        public string Prefix { get; set; }
+
         [JsonProperty("Given")]
         public string Given { get; set; }
 
@@ -70,6 +74,9 @@ namespace ITQLankaAPI.Models
     {
         [JsonProperty("@type")]
         public string Type { get; set; } = "PersonName";
+
+        [JsonProperty("Prefix")]
+        public string Prefix { get; set; }
 
         [JsonProperty("Given")]
         public string Given { get; set; }

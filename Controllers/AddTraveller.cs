@@ -69,10 +69,10 @@ namespace ITQLankaAPI.Controllers
                         {
                             Gender = traveler.Gender, // Ensure correct format ("M"/"F" if required)
                             BirthDate = traveler.BirthDate.ToString("yyyy-MM-dd"),
-                            //Id = "trav_1",
                             PassengerTypeCode = traveler.PassengerTypeCode,
                             PersonName = new PersonNameDetail
-                            {
+                            {   
+                                Prefix = traveler.Prefix,
                                 Given = traveler.Given,
                                 Surname = traveler.Surname
                             },
@@ -80,9 +80,11 @@ namespace ITQLankaAPI.Controllers
                             {
                                 new TelephoneDetail
                                 {
-                                    CountryAccessCode = traveler.CountryAccessCode,
-                                    PhoneNumber = traveler.PhoneNumber,
-                                    Role = traveler.Role
+                                    CountryAccessCode =_config["AgencyDetails:CountryAccessCode"],
+                                    PhoneNumber = $"{_config["AgencyDetails:PhoneNumber"]} " +
+                                                  $"{_config["AgencyDetails:AgencyName"]} " +
+                                                  $"{_config["AgencyDetails:ContactPerson"]}",
+                                    Role = _config["AgencyDetails:Role"]
                                 }
                             },
                             Email = new List<EmailDetail>
@@ -104,6 +106,7 @@ namespace ITQLankaAPI.Controllers
                                     Gender = traveler.Gender,
                                     PersonName = new PersonName
                                     {
+                                        Prefix = traveler.Prefix,
                                         Given = traveler.Given,
                                         Surname = traveler.Surname
                                     }
@@ -223,7 +226,7 @@ namespace ITQLankaAPI.Controllers
                 var firstProduct = firstOffer?.Product.FirstOrDefault();
                 var firstSegment = firstProduct?.FlightSegment?.FirstOrDefault();
                 var amount = firstOffer?.Price.TotalPrice ?? 0;
-                var pnr = result.ReservationResponse.Reservation.Receipt[2].Confirmation?.Locator?.value;
+                var pnr = result.ReservationResponse.Reservation.Receipt[0].Confirmation?.Locator?.value;
                 var passengers = result.ReservationResponse.Reservation.Traveler?.Count ?? 0;
                 string tripType = "JourneyBased"; // default
 

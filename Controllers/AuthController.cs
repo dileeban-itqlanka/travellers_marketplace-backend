@@ -109,8 +109,7 @@ namespace ITQLankaAPI.Controllers
             };
 
             var formContent = new FormUrlEncodedContent(requestData);
-            httpClient.BaseAddress = new Uri(_config["baseURL"]);
-            var response = await httpClient.PostAsync("oauth/token", formContent);
+            var response = await httpClient.PostAsync("https://auth.pp.travelport.net/oauth/token", formContent);
             var currentTimestamp = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ");
 
             if (response.IsSuccessStatusCode)

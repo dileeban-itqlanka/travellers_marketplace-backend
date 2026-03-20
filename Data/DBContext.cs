@@ -77,6 +77,7 @@ namespace ITQLankaAPI.Data
     public class Traveler
     {
         public required string passengerTypeCode { get; set; }
+        public required string prefix { get; set; }
     }
 
     public class Offer

@@ -75,14 +75,12 @@ namespace ITQLankaAPI.Models
         [JsonProperty("@type")]
         public string Type { get; set; } = "PersonName";
 
-        [JsonProperty("Prefix")]
-        public string Prefix { get; set; }
-
         [JsonProperty("Given")]
         public string Given { get; set; }
 
         [JsonProperty("Surname")]
         public string Surname { get; set; }
+
     }
 
     public class TelephoneDetail

@@ -80,11 +80,9 @@ namespace ITQLankaAPI.Controllers
                             {
                                 new TelephoneDetail
                                 {
-                                    CountryAccessCode =_config["AgencyDetails:CountryAccessCode"],
-                                    PhoneNumber = $"{_config["AgencyDetails:PhoneNumber"]} " +
-                                                  $"{_config["AgencyDetails:AgencyName"]} " +
-                                                  $"{_config["AgencyDetails:ContactPerson"]}",
-                                    Role = _config["AgencyDetails:Role"]
+                                    CountryAccessCode =traveler.CountryAccessCode,
+                                    PhoneNumber = _config["AgencyDetails:PhoneNumber"],
+                                    Role = traveler.Role
                                 }
                             },
                             Email = new List<EmailDetail>
@@ -106,9 +104,8 @@ namespace ITQLankaAPI.Controllers
                                     Gender = traveler.Gender,
                                     PersonName = new PersonName
                                     {
-                                        Prefix = traveler.Prefix,
                                         Given = traveler.Given,
-                                        Surname = traveler.Surname
+                                        Surname = traveler.Surname,
                                     }
                                 }
                             }

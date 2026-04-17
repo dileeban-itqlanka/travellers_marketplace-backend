@@ -10,12 +10,7 @@ namespace ITQLankaAPI.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "XauthTravelportAccessgroup",
-                table: "ApiCredentials",
-                type: "nvarchar(max)",
-                nullable: false,
-                defaultValue: "");
+            // XauthTravelportAccessgroup already exists from InitialMigration — skip adding it
 
             migrationBuilder.CreateTable(
                 name: "Airports",

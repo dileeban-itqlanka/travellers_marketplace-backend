@@ -7,7 +7,6 @@ using System.Text;
 using static ITQLankaAPI.Models.AirPrice;
 using static ITQLankaAPI.Models.PriceReq;
 using System.Net.Http.Headers;
-using Microsoft.Extensions.Caching.Distributed;
 using ITQLankaAPI.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,14 +17,12 @@ namespace ITQLankaAPI.Controllers
     public class AirPriceController : Controller
     {
         private readonly IHttpClientFactory _httpClientFactory;
-        private readonly IDistributedCache _distributedCache;
         private readonly IConfiguration _config;
         private readonly DBContext _context;
 
-        public AirPriceController(IHttpClientFactory httpClientFactory, IDistributedCache distributedCache, IConfiguration config, DBContext context)
+        public AirPriceController(IHttpClientFactory httpClientFactory, IConfiguration config, DBContext context)
         {
             _httpClientFactory = httpClientFactory;
-            _distributedCache = distributedCache;
             _config = config;
             _context = context;
         }

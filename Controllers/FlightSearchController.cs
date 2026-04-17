@@ -6,7 +6,6 @@ using System.Text;
 using Newtonsoft.Json;
 using System.Net.Http.Headers;
 using System.Globalization;
-using Microsoft.Extensions.Caching.Distributed;
 using Newtonsoft.Json.Linq;
 using Microsoft.Extensions.Caching.Memory;
 using ITQLankaAPI.Data;
@@ -22,7 +21,6 @@ namespace ITQLankaAPI.Controllers
 
         private readonly CatalogService _catalogService;
         private readonly IHttpClientFactory _httpClientFactory;
-        private readonly IDistributedCache _distributedCache;
         private readonly IMemoryCache _cache;
         List<CatalogProductOffering> sequenceOneOfferings = new List<CatalogProductOffering>();
         List<CatalogProductOffering> sequenceTwoOfferings = new List<CatalogProductOffering>();
@@ -32,11 +30,10 @@ namespace ITQLankaAPI.Controllers
 
 
 
-        public FlightSearchController(CatalogService catalogService, IHttpClientFactory httpClientFactory, IDistributedCache distributedCache, IMemoryCache cache, DBContext context, IConfiguration config)
+        public FlightSearchController(CatalogService catalogService, IHttpClientFactory httpClientFactory, IMemoryCache cache, DBContext context, IConfiguration config)
         {
             _catalogService = catalogService;
             _httpClientFactory = httpClientFactory;
-            _distributedCache = distributedCache;
             _cache = cache;
             _context = context;
             _config = config;

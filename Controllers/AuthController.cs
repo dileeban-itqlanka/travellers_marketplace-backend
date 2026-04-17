@@ -66,7 +66,8 @@ namespace ITQLankaAPI.Controllers
 
                 // 2. This works ONLY if request.ClientSecret is a string (from the DTO)
                 ClientSecret = System.Text.Encoding.UTF8.GetBytes(request.ClientSecret ?? ""),
-                Password = System.Text.Encoding.UTF8.GetBytes(request.Password ?? "")
+                Password = System.Text.Encoding.UTF8.GetBytes(request.Password ?? ""),
+                XauthTravelportAccessgroup = request.XauthTravelportAccessgroup ?? "" ,
             };
             // Insert new credentials into the database
             _context.ApiCredentials.Add(credentials);
@@ -142,6 +143,7 @@ namespace ITQLankaAPI.Controllers
             public string ClientSecret { get; set; }
             public string Username { get; set; }
             public string Password { get; set; }
+            public string XauthTravelportAccessgroup { get; set; } // ← ADD THIS
         }
     }
 }

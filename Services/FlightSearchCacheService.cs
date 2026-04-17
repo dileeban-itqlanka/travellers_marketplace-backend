@@ -1,36 +1,27 @@
-﻿using Microsoft.Extensions.Caching.Distributed;
+﻿using Microsoft.Extensions.Caching.Memory;
 using System.Text.Json;
-using System.Text;
 
 namespace ITQLankaAPI.Services
 {
     public class FlightSearchCacheService
     {
-        private readonly IDistributedCache _cache;
+        private readonly IMemoryCache _cache;
 
-        public FlightSearchCacheService(IDistributedCache cache)
+        public FlightSearchCacheService(IMemoryCache cache)
         {
             _cache = cache;
         }
 
-        public async Task CacheFlightSearchAsync(string key, object flightSearchResponse, TimeSpan expiration)
+        public Task CacheFlightSearchAsync(string key, object flightSearchResponse, TimeSpan expiration)
         {
-            var serializedResponse = JsonSerializer.Serialize(flightSearchResponse);
-            var options = new DistributedCacheEntryOptions
-            {
-                AbsoluteExpirationRelativeToNow = expiration
-            };
-
-            await _cache.SetStringAsync(key, serializedResponse, options);
+            _cache.Set(key, flightSearchResponse, expiration);
+            return Task.CompletedTask;
         }
 
-        public async Task<T?> GetCachedFlightSearchAsync<T>(string key)
+        public Task<T?> GetCachedFlightSearchAsync<T>(string key)
         {
-            var cachedData = await _cache.GetStringAsync(key);
-            if (cachedData == null)
-                return default;
-
-            return JsonSerializer.Deserialize<T>(cachedData);
+            _cache.TryGetValue(key, out T? value);
+            return Task.FromResult(value);
         }
     }
 }

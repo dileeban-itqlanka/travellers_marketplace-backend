@@ -164,7 +164,8 @@ namespace ITQLankaAPI.AdminController
                 return BadRequest("Invalid data.");
             }
 
-            if (markups.Effective_From < new DateTime(1753, 1, 1))
+            // Only validate date range if values are actually provided
+            if (markups.Effective_From.HasValue && markups.Effective_From < new DateTime(1753, 1, 1))
             {
                 return BadRequest("Effective_From is out of range.");
             }
@@ -172,11 +173,12 @@ namespace ITQLankaAPI.AdminController
             {
                 return BadRequest("Effective_To is out of range.");
             }
+
             try
             {
                 _context.Markups.Add(markups);
                 await _context.SaveChangesAsync();
-                return CreatedAtAction(nameof(GetPromotions), new { id = markups.ID }, markups);
+                return CreatedAtAction(nameof(GetMarkup), new { id = markups.ID }, markups);
             }
             catch (Exception ex)
             {

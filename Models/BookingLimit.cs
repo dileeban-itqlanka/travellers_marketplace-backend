@@ -36,11 +36,11 @@ namespace ITQLankaAPI.Models
         public string Markup_Name { get; set; }
         public string Markup_Type { get; set; }
         public decimal Value { get; set; }
-        public string Applies_To_Destination { get; set; }
-        public string Applies_To_Airline { get; set; }
+        public string? Applies_To_Destination { get; set; }
+        public string? Applies_To_Airline { get; set; }
         public decimal? Price_Range_From { get; set; }
         public decimal? Price_Range_To { get; set; }
-        public DateTime Effective_From { get; set; }
+        public DateTime? Effective_From { get; set; }   // changed to nullable
         public DateTime? Effective_To { get; set; }
     }
 

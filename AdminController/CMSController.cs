@@ -45,7 +45,14 @@ namespace ITQLankaAPI.AdminController
             var base64Data = Regex.Match(blogDto.Base64Image, @"data:image/(?<type>.+?);base64,(?<data>.+)").Groups["data"].Value;
             var fileExt = Regex.Match(blogDto.Base64Image, @"data:image/(?<type>.+?);base64").Groups["type"].Value;
             var fileName = Guid.NewGuid().ToString() + "." + fileExt;
-            var uploadPath = Path.Combine(_env.WebRootPath, "Uploads");
+            var webRootPath = _env.WebRootPath;
+
+            if (string.IsNullOrEmpty(webRootPath))
+            {
+                webRootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+            }
+
+            var uploadPath = Path.Combine(webRootPath, "Uploads");
 
             if (!Directory.Exists(uploadPath))
                 Directory.CreateDirectory(uploadPath);
@@ -75,15 +82,29 @@ namespace ITQLankaAPI.AdminController
             var blogs = await _context.Blogs.ToListAsync();
             var blogList = new List<object>();
 
+            var webRootPath = _env.WebRootPath;
+
+            if (string.IsNullOrEmpty(webRootPath))
+            {
+                webRootPath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot");
+            }
+
             foreach (var blog in blogs)
             {
-                string fullPath = Path.Combine(_env.WebRootPath, blog.ImageUrl);
+                string imageUrl = blog.ImageUrl?.TrimStart('/', '\\') ?? "";
+
+                string fullPath = Path.Combine(
+                    webRootPath,
+                    imageUrl.Replace("/", Path.DirectorySeparatorChar.ToString())
+                );
+
                 string base64Image = "";
 
                 if (System.IO.File.Exists(fullPath))
                 {
                     var bytes = await System.IO.File.ReadAllBytesAsync(fullPath);
                     var ext = Path.GetExtension(fullPath).TrimStart('.');
+
                     base64Image = $"data:image/{ext};base64,{Convert.ToBase64String(bytes)}";
                 }
 
